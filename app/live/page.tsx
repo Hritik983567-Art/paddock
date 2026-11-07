@@ -423,6 +423,7 @@ export default function LiveTelemetryPage() {
   const [activeRaceData, setActiveRaceData] = useState<any>(null);
   const activeRaceDataRef = useRef<any>(null);
   const [sessions, setSessions] = useState<CompetitiveSession[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [activeDriverCode, setActiveDriverCode] = useState<string | null>(null);
   const [flagStatus, setFlagStatus] = useState<'GREEN' | 'YELLOW' | 'SAFETY CAR' | 'RED FLAG'>('GREEN');
   const [proxyStatus, setProxyStatus] = useState<'OFFLINE' | 'CONNECTING' | 'CONNECTED' | 'STANDBY'>('OFFLINE');
@@ -432,7 +433,7 @@ export default function LiveTelemetryPage() {
   const [gapDisplayMode, setGapDisplayMode] = useState<'dual' | 'gap' | 'interval'>('dual');
   const [weatherData, setWeatherData] = useState<LiveWeatherData | null>(null);
   const [previewLiveConsole, setPreviewLiveConsole] = useState(false);
-  const [nowMs, setNowMs] = useState(Date.now());
+  const [_nowMs, setNowMs] = useState(Date.now());
   const isLiveTransmittingRef = useRef(false);
   const consecutiveEmptyPollsRef = useRef(0);
 
@@ -548,7 +549,13 @@ export default function LiveTelemetryPage() {
 
       try {
         const circuitToFetch = selectedCircuitRef.current || selectedCircuit;
-        const res = await fetch(`/api/live/telemetry?circuit=${circuitToFetch}`);
+        const currentActiveSession = selectedSessionId 
+          ? sessions.find(s => s.id === selectedSessionId) 
+          : sessions.find(s => s.status === 'LIVE');
+        const sessionQuery = currentActiveSession?.id 
+          ? `&session=${currentActiveSession.id}&sessionName=${encodeURIComponent(currentActiveSession.name)}&isLive=true`
+          : '';
+        const res = await fetch(`/api/live/telemetry?circuit=${circuitToFetch}${sessionQuery}`);
         if (res.ok) {
           const data = await res.json();
           if (!isCancelled) {
@@ -610,9 +617,9 @@ export default function LiveTelemetryPage() {
       isCancelled = true;
       clearInterval(timer);
     };
-  }, [selectedCircuit]);
+  }, [selectedCircuit, selectedSessionId, sessions]);
 
-  const handleCircuitChange = (circuitId: string) => {
+  const _handleCircuitChange = (circuitId: string) => {
     userChangedCircuitRef.current = true;
     selectedCircuitRef.current = circuitId;
     setSelectedCircuit(circuitId);
@@ -1045,9 +1052,12 @@ export default function LiveTelemetryPage() {
 
   const activeLiveSession = sessions.find(s => s.status === 'LIVE');
   const nextUpcomingSession = sessions.find(s => s.status === 'UPCOMING');
+  const focusedSession = selectedSessionId 
+    ? sessions.find(s => s.id === selectedSessionId) 
+    : (activeLiveSession || nextUpcomingSession || sessions[0]);
   const isCompetitiveDay = isTodayCompetitiveDay(sessions, effectiveDate);
   const isCompetitiveSessionLive = Boolean(activeLiveSession) || isLiveTransmitting;
-  const isLiveActive = isCompetitiveDay || isCompetitiveSessionLive;
+  const isLiveActive = isCompetitiveDay || isCompetitiveSessionLive || Boolean(selectedSessionId);
 
   const todaySession = sessions.find(s => {
     const nowDate = effectiveDate;
@@ -1209,11 +1219,26 @@ export default function LiveTelemetryPage() {
               const isUpcoming = s.status === 'UPCOMING';
               const isCompleted = s.status === 'COMPLETED';
               const isNotSched = s.status === 'NOT_SCHEDULED';
+              const isSelected = selectedSessionId ? s.id === selectedSessionId : (activeLiveSession ? s.id === activeLiveSession.id : false);
 
               return (
                 <div 
                   key={s.id}
-                  className={`relative p-3 rounded-lg border transition-all ${
+                  onClick={() => {
+                    setSelectedSessionId(s.id);
+                    const timeStr = new Date().toTimeString().split(' ')[0];
+                    setLogs(l => [
+                      ...l,
+                      `[${timeStr}] ⏱️ SESSION FOCUS: Switched timing tower focus to ${s.name.toUpperCase()}.`
+                    ]);
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  className={`relative p-3 rounded-lg border transition-all cursor-pointer select-none ${
+                    isSelected
+                      ? 'ring-2 ring-cyan-400 border-cyan-400 shadow-[0_0_15px_rgba(56,189,248,0.35)] '
+                      : 'hover:border-slate-600 '
+                  }${
                     isLive 
                       ? 'bg-emerald-950/30 border-emerald-500/60 shadow-[0_0_15px_rgba(16,185,129,0.2)]' 
                       : isUpcoming
@@ -1224,9 +1249,16 @@ export default function LiveTelemetryPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                      {s.icon} {s.badge}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                        {s.icon} {s.badge}
+                      </span>
+                      {isSelected && (
+                        <span className="text-[9px] font-mono font-bold text-cyan-300 px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/40">
+                          FOCUS
+                        </span>
+                      )}
+                    </div>
                     {isLive && (
                       <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-black uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 animate-pulse">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -1627,12 +1659,12 @@ export default function LiveTelemetryPage() {
               <div className="flex items-center gap-2.5">
                 <span className={`w-2.5 h-2.5 rounded-full ${isCompetitiveSessionLive ? 'bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]' : 'bg-cyan-400'}`}></span>
                 <h3 className="font-display font-black text-sm text-white uppercase tracking-wider">
-                  {isCompetitiveSessionLive 
-                    ? `OFFICIAL LIVE TIMING // ${(activeLiveSession?.name || 'COMPETITIVE SESSION').toUpperCase()}`
+                  {isCompetitiveSessionLive || focusedSession
+                    ? `OFFICIAL LIVE TIMING // ${(focusedSession?.name || activeLiveSession?.name || 'COMPETITIVE SESSION').toUpperCase()}`
                     : `OFFICIAL LIVE TIMING STANDBY // ${currentVenueName.toUpperCase()}`}
                 </h3>
                 <span className="hidden sm:inline-block text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-800/80 text-cyan-400 border border-cyan-500/30">
-                  {isCompetitiveSessionLive ? 'TRANSMITTING LIVE' : 'STANDBY'}
+                  {isCompetitiveSessionLive ? 'TRANSMITTING LIVE' : focusedSession?.status === 'LIVE' ? 'TRANSMITTING LIVE' : 'SESSION FOCUS'}
                 </span>
               </div>
 
@@ -1761,12 +1793,18 @@ export default function LiveTelemetryPage() {
                             </span>
                           </div>
                           <h4 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--paper)', margin: 0 }}>
-                            {proxyStatus === 'OFFLINE' ? 'Live Telemetry Uplink Offline' : 'Awaiting Live Session Green Flag'}
+                            {proxyStatus === 'OFFLINE' 
+                              ? 'Live Telemetry Uplink Offline' 
+                              : activeLiveSession 
+                                ? `Acquiring ${activeLiveSession.name} Pit-Wall Telemetry` 
+                                : 'Awaiting Live Session Green Flag'}
                           </h4>
                           <p style={{ fontSize: '12px', color: 'var(--dim)', lineHeight: 1.6, margin: 0 }}>
                             {proxyStatus === 'OFFLINE'
                               ? (uplinkError || 'Live timing proxy server is offline at ws://127.0.0.1:8080 and upstream telemetry feed is unreachable. Launch the local live telemetry service to stream real-time data.')
-                              : 'Live timing uplink connects directly to official FIA live timing channels. Drivers and real-time lap telemetry stream strictly during official Grand Prix race sessions.'}
+                              : activeLiveSession
+                                ? `Official FIA ${activeLiveSession.name} session is currently green-flagged. Connecting to pit-wall telemetry channels.`
+                                : 'Live timing uplink connects directly to official FIA live timing channels. Drivers and real-time lap telemetry stream strictly during official Grand Prix track sessions.'}
                           </p>
                           {proxyStatus === 'OFFLINE' && (
                             <button
@@ -1777,29 +1815,50 @@ export default function LiveTelemetryPage() {
                               <span>🔄</span> Reconnect Telemetry Uplink
                             </button>
                           )}
-                          {proxyStatus !== 'OFFLINE' && nextUpcomingSession && (
-                            <div style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '10px',
-                              padding: '6px 14px',
-                              borderRadius: '20px',
-                              background: 'rgba(255, 255, 255, 0.04)',
-                              border: '1px solid rgba(255, 255, 255, 0.08)',
-                              fontSize: '11.5px',
-                              fontFamily: 'var(--font-mono)',
-                              color: 'var(--paper)',
-                              marginTop: '4px'
-                            }}>
-                              <span style={{ color: 'var(--dim)' }}>NEXT SESSION:</span>
-                              <span style={{ color: '#E10600', fontWeight: 700 }}>{nextUpcomingSession.name.toUpperCase()}</span>
-                              {countdownToNext && (
-                                <>
-                                  <span style={{ color: 'var(--dim)' }}>•</span>
-                                  <span style={{ color: 'var(--cyan)' }}>Starts in {countdownToNext}</span>
-                                </>
-                              )}
-                            </div>
+                          {proxyStatus !== 'OFFLINE' && (
+                            activeLiveSession ? (
+                              <div style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                padding: '6px 14px',
+                                borderRadius: '20px',
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                border: '1px solid rgba(16, 185, 129, 0.3)',
+                                fontSize: '11.5px',
+                                fontFamily: 'var(--font-mono)',
+                                color: '#34d399',
+                                marginTop: '4px'
+                              }}>
+                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', display: 'inline-block', boxShadow: '0 0 6px #10b981' }} />
+                                <span style={{ color: '#34d399', fontWeight: 700 }}>ACTIVE SESSION: {activeLiveSession.name.toUpperCase()} (IN PROGRESS)</span>
+                                <span style={{ color: 'var(--dim)' }}>•</span>
+                                <span style={{ color: 'var(--paper)' }}>Connecting pit-wall telemetry</span>
+                              </div>
+                            ) : nextUpcomingSession ? (
+                              <div style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                padding: '6px 14px',
+                                borderRadius: '20px',
+                                background: 'rgba(255, 255, 255, 0.04)',
+                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                fontSize: '11.5px',
+                                fontFamily: 'var(--font-mono)',
+                                color: 'var(--paper)',
+                                marginTop: '4px'
+                              }}>
+                                <span style={{ color: 'var(--dim)' }}>NEXT SESSION:</span>
+                                <span style={{ color: '#E10600', fontWeight: 700 }}>{nextUpcomingSession.name.toUpperCase()}</span>
+                                {countdownToNext && (
+                                  <>
+                                    <span style={{ color: 'var(--dim)' }}>•</span>
+                                    <span style={{ color: 'var(--cyan)' }}>Starts in {countdownToNext}</span>
+                                  </>
+                                )}
+                              </div>
+                            ) : null
                           )}
                         </div>
                       </td>
