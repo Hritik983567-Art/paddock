@@ -571,6 +571,10 @@ export default function LiveTelemetryPage() {
               // Outside active sessions: transition to standby after 2 consecutive empty polls
               // to eliminate transient network jitter / flickering
               if (consecutiveEmptyPollsRef.current >= 2) {
+                // If WebSocket is connected or has live drivers from F1 live feed, do not wipe them out
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && driversRef.current.length > 0) {
+                  return;
+                }
                 setIsLiveTransmitting(false);
                 setProxyStatus('STANDBY');
                 setUplinkError(null);
@@ -791,17 +795,17 @@ export default function LiveTelemetryPage() {
                   if (lineObj.InPit !== undefined) matched.status = lineObj.InPit ? 'IN PIT' : 'RACING';
                   if (lineObj.Retired !== undefined) matched.status = lineObj.Retired ? 'RETIRED' : matched.status;
                   
-                  const rawGap = typeof lineObj.GapToLeader === 'object' && lineObj.GapToLeader !== null
-                    ? lineObj.GapToLeader.Value 
-                    : lineObj.GapToLeader;
+                  const rawGap = (typeof lineObj.GapToLeader === 'object' && lineObj.GapToLeader !== null ? lineObj.GapToLeader.Value : lineObj.GapToLeader)
+                    ?? (typeof lineObj.TimeDiffToFastest === 'object' && lineObj.TimeDiffToFastest !== null ? lineObj.TimeDiffToFastest.Value : lineObj.TimeDiffToFastest)
+                    ?? (lineObj.Stats && Array.isArray(lineObj.Stats) ? lineObj.Stats[0]?.TimeDiffToFastest : undefined);
                   if (rawGap !== undefined && rawGap !== null) {
                     const p = parseFloat(String(rawGap).replace('+', ''));
                     if (!isNaN(p)) matched.gapToLeader = p;
                   }
 
-                  const rawInt = typeof lineObj.IntervalToPositionAhead === 'object' && lineObj.IntervalToPositionAhead !== null
-                    ? lineObj.IntervalToPositionAhead.Value
-                    : lineObj.IntervalToPositionAhead;
+                  const rawInt = (typeof lineObj.IntervalToPositionAhead === 'object' && lineObj.IntervalToPositionAhead !== null ? lineObj.IntervalToPositionAhead.Value : lineObj.IntervalToPositionAhead)
+                    ?? (typeof lineObj.TimeDiffToPositionAhead === 'object' && lineObj.TimeDiffToPositionAhead !== null ? lineObj.TimeDiffToPositionAhead.Value : lineObj.TimeDiffToPositionAhead)
+                    ?? (lineObj.Stats && Array.isArray(lineObj.Stats) ? lineObj.Stats[0]?.TimeDifftoPositionAhead : undefined);
                   if (rawInt !== undefined && rawInt !== null) {
                     const p = parseFloat(String(rawInt).replace('+', ''));
                     if (!isNaN(p)) matched.intervalToAhead = p;

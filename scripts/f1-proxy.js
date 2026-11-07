@@ -148,7 +148,7 @@ async function connectToF1Live() {
               }
 
               if (decompressed) {
-                if (channel === 'TimingData') {
+                if (channel === 'TimingData' || channel === 'TimingAppData' || channel === 'DriverList' || channel === 'TimingStats') {
                   lastF1DataFrameTime = Date.now();
                 }
 
