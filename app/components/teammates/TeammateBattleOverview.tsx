@@ -11,7 +11,7 @@ export const TeammateBattleOverview: React.FC<TeammateBattleOverviewProps> = ({ 
   return (
     <div 
       style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}
-      className="p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
+      className="p-4 sm:p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
     >
       <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
         <div className="flex items-center gap-2">
@@ -25,7 +25,7 @@ export const TeammateBattleOverview: React.FC<TeammateBattleOverviewProps> = ({ 
         </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Qualifying Battle */}
         <div className="bg-[#0D121F] p-4 rounded-xl border-2 border-slate-700 text-center">
           <span className="text-[10px] font-bold text-cyan-400 block uppercase mb-1">QUALIFYING BATTLE</span>

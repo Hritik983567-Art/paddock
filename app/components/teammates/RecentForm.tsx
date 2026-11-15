@@ -11,7 +11,7 @@ export const RecentForm: React.FC<RecentFormProps> = ({ data }) => {
   return (
     <div 
       style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}
-      className="p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
+      className="p-4 sm:p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
     >
       <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
         <div className="flex items-center gap-2">
@@ -25,19 +25,19 @@ export const RecentForm: React.FC<RecentFormProps> = ({ data }) => {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* DRIVER A FORM */}
-        <div className="p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex items-center justify-between">
-          <div>
-            <span className="text-xs font-black text-cyan-400 block">{driverA.name}</span>
+        <div className="p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 overflow-hidden">
+          <div className="shrink-0">
+            <span className="text-xs font-black text-cyan-400 block truncate max-w-[160px]">{driverA.name}</span>
             <span className="text-[10px] text-slate-400 font-bold uppercase">LAST 5 FINISHES</span>
           </div>
 
-          <div className="flex items-center gap-1.5 font-black text-xs">
+          <div className="flex items-center gap-1 sm:gap-1.5 font-black text-xs flex-wrap sm:flex-nowrap shrink-0">
             {recentFormA.map((rf, idx) => (
               <span
                 key={`rfa-${idx}`}
-                className={`px-2 py-1 rounded border text-[11px] ${
+                className={`px-2 py-1 rounded border text-[10px] sm:text-[11px] shrink-0 ${
                   rf.isDnf
                     ? 'bg-red-950/80 text-red-400 border-red-800 font-bold'
                     : rf.label === 'P1'
@@ -52,17 +52,17 @@ export const RecentForm: React.FC<RecentFormProps> = ({ data }) => {
         </div>
 
         {/* DRIVER B FORM */}
-        <div className="p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex items-center justify-between">
-          <div>
-            <span className="text-xs font-black text-amber-400 block">{driverB.name}</span>
+        <div className="p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 overflow-hidden">
+          <div className="shrink-0">
+            <span className="text-xs font-black text-amber-400 block truncate max-w-[160px]">{driverB.name}</span>
             <span className="text-[10px] text-slate-400 font-bold uppercase">LAST 5 FINISHES</span>
           </div>
 
-          <div className="flex items-center gap-1.5 font-black text-xs">
+          <div className="flex items-center gap-1 sm:gap-1.5 font-black text-xs flex-wrap sm:flex-nowrap shrink-0">
             {recentFormB.map((rf, idx) => (
               <span
                 key={`rfb-${idx}`}
-                className={`px-2 py-1 rounded border text-[11px] ${
+                className={`px-2 py-1 rounded border text-[10px] sm:text-[11px] shrink-0 ${
                   rf.isDnf
                     ? 'bg-red-950/80 text-red-400 border-red-800 font-bold'
                     : rf.label === 'P1'

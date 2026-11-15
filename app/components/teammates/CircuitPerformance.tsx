@@ -16,7 +16,7 @@ export const CircuitPerformance: React.FC<CircuitPerformanceProps> = ({ data }) 
   return (
     <div 
       style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}
-      className="p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
+      className="p-4 sm:p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
     >
       <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
         <div className="flex items-center gap-2">
@@ -56,7 +56,7 @@ export const CircuitPerformance: React.FC<CircuitPerformanceProps> = ({ data }) 
             <span className="text-[10px] text-slate-400 font-bold">{selectedRound.circuitName} &bull; {selectedRound.date}</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-xs font-bold">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-bold">
             {/* DRIVER A METRICS */}
             <div className="p-3 bg-[#0D121F] rounded-lg border border-cyan-500/50">
               <span className="text-cyan-400 block text-center font-black text-sm mb-2">{driverA.name}</span>
