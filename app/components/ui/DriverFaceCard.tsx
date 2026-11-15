@@ -61,9 +61,9 @@ export const DriverFaceCard: React.FC<DriverFaceCardProps> = ({
   };
 
   const containerSizes = {
-    sm: 'w-48 h-64',
-    md: 'w-64 h-80',
-    lg: 'w-72 h-96',
+    sm: 'w-44 sm:w-48 h-60 sm:h-64 shrink-0',
+    md: 'w-56 sm:w-64 h-72 sm:h-80 shrink-0',
+    lg: 'w-64 sm:w-72 h-80 sm:h-96 shrink-0',
   };
 
   const nameSizes = {
@@ -76,7 +76,7 @@ export const DriverFaceCard: React.FC<DriverFaceCardProps> = ({
     <div
       onClick={onClick}
       style={{ borderColor: finalProfile.teamColor }}
-      className={`relative ${containerSizes[size]} rounded-2xl overflow-hidden border-2 bg-zinc-950 transition-all duration-300 hover:scale-[1.03] hover:shadow-2xl cursor-pointer group shadow-xl ${className}`}
+      className={`relative ${containerSizes[size]} shrink-0 rounded-2xl overflow-hidden border-2 bg-zinc-950 transition-all duration-300 hover:scale-[1.03] hover:shadow-2xl cursor-pointer group shadow-xl ${className}`}
     >
       {/* SVG Texture Filter for Watercolor / Oil Painting Effect */}
       <svg className="hidden">
