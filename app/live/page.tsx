@@ -1073,6 +1073,20 @@ export default function LiveTelemetryPage() {
     ? parseCountdownParts(nextUpcomingSession.startMs, effectiveNowMs) 
     : null;
 
+  // Auto-activate genuine LIVE telemetry stream on Race Day when a session goes live
+  useEffect(() => {
+    if (isCompetitiveSessionLive) {
+      setTelemetryMode('LIVE');
+    }
+  }, [isCompetitiveSessionLive, setTelemetryMode]);
+
+  // Set browser page title
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = 'Live Intelligence — Paddock';
+    }
+  }, []);
+
   return (
     <section className="view w-full max-w-[1440px] mx-auto overflow-hidden box-border px-2 sm:px-4" id="view-live">
       <div className="panel w-full max-w-full overflow-hidden">
@@ -1091,7 +1105,7 @@ export default function LiveTelemetryPage() {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight f1-text-gradient uppercase">
-              LIVE TELEMETRY CONSOLE
+              LIVE INTELLIGENCE CONSOLE
             </h1>
             <p className="text-xs font-sans text-slate-400 mt-1 max-w-xl leading-relaxed">
               Official F1 Timing Tower, Micro-Sector Speeds, FIA Race Director Log &amp; Dynamic Circuit Position Tracker.

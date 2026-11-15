@@ -79,7 +79,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
     { name: 'Strategy Lab', path: '/lab' },
     { name: 'Race Predictor', path: '/predictor' },
     { name: 'Race Tracker', path: '/tracker' },
-    { name: 'Live Intelligence (DEMO)', path: '/live' },
+    { name: 'Live Intelligence', path: '/live' },
     { name: 'Account Settings', path: '/account' },
     { name: 'Help & Support', path: '/support' },
   ];
@@ -234,7 +234,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
       <aside className={`side-nav ${mobileMenuOpen ? 'mobile-open' : ''}`}>
         <div className="side-nav-head">
           <div className="side-nav-title">TIMING TOWER</div>
-          <div className="side-nav-sub">Live Telemetry &amp; Timing</div>
+          <div className="side-nav-sub">Live Intelligence &amp; Timing</div>
         </div>
         <nav className="tabs">
           {navLinks.map(link => {
