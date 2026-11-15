@@ -25,23 +25,23 @@ export const RecentForm: React.FC<RecentFormProps> = ({ data }) => {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {/* DRIVER A FORM */}
-        <div className="p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 overflow-hidden">
-          <div className="shrink-0">
-            <span className="text-xs font-black text-cyan-400 block truncate max-w-[160px]">{driverA.name}</span>
-            <span className="text-[10px] text-slate-400 font-bold uppercase">LAST 5 FINISHES</span>
+        <div className="p-3.5 sm:p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden">
+          <div className="min-w-0">
+            <span className="text-xs font-black text-cyan-400 block truncate max-w-[160px] sm:max-w-[180px]">{driverA.name}</span>
+            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">LAST 5 FINISHES</span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 font-black text-xs flex-wrap sm:flex-nowrap shrink-0">
+          <div className="flex items-center gap-1.5 font-black text-xs flex-wrap">
             {recentFormA.map((rf, idx) => (
               <span
                 key={`rfa-${idx}`}
-                className={`px-2 py-1 rounded border text-[10px] sm:text-[11px] shrink-0 ${
+                className={`px-2 py-1 rounded border text-[10px] sm:text-[11px] shrink-0 min-w-[32px] text-center ${
                   rf.isDnf
                     ? 'bg-red-950/80 text-red-400 border-red-800 font-bold'
                     : rf.label === 'P1'
-                    ? 'bg-amber-400 text-slate-950 border-amber-300 font-black'
+                    ? 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-sm'
                     : 'bg-cyan-950/80 text-cyan-300 border-cyan-800 font-bold'
                 }`}
               >
@@ -52,21 +52,21 @@ export const RecentForm: React.FC<RecentFormProps> = ({ data }) => {
         </div>
 
         {/* DRIVER B FORM */}
-        <div className="p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 overflow-hidden">
-          <div className="shrink-0">
-            <span className="text-xs font-black text-amber-400 block truncate max-w-[160px]">{driverB.name}</span>
-            <span className="text-[10px] text-slate-400 font-bold uppercase">LAST 5 FINISHES</span>
+        <div className="p-3.5 sm:p-4 bg-[#0D121F] rounded-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden">
+          <div className="min-w-0">
+            <span className="text-xs font-black text-amber-400 block truncate max-w-[160px] sm:max-w-[180px]">{driverB.name}</span>
+            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">LAST 5 FINISHES</span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 font-black text-xs flex-wrap sm:flex-nowrap shrink-0">
+          <div className="flex items-center gap-1.5 font-black text-xs flex-wrap">
             {recentFormB.map((rf, idx) => (
               <span
                 key={`rfb-${idx}`}
-                className={`px-2 py-1 rounded border text-[10px] sm:text-[11px] shrink-0 ${
+                className={`px-2 py-1 rounded border text-[10px] sm:text-[11px] shrink-0 min-w-[32px] text-center ${
                   rf.isDnf
                     ? 'bg-red-950/80 text-red-400 border-red-800 font-bold'
                     : rf.label === 'P1'
-                    ? 'bg-amber-400 text-slate-950 border-amber-300 font-black'
+                    ? 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-sm'
                     : 'bg-amber-950/80 text-amber-300 border-amber-800 font-bold'
                 }`}
               >

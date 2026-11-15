@@ -15,7 +15,7 @@ export const RaceH2H: React.FC<RaceH2HProps> = ({ data }) => {
   return (
     <div 
       style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}
-      className="p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
+      className="p-4 sm:p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
     >
       <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
         <div className="flex items-center gap-2">
@@ -30,11 +30,11 @@ export const RaceH2H: React.FC<RaceH2HProps> = ({ data }) => {
       </div>
 
       {/* Visual Comparison Bar */}
-      <div className="mb-6 bg-[#0D121F] p-4 rounded-xl border border-slate-700">
-        <div className="flex justify-between text-xs font-black mb-2">
-          <span className="text-cyan-400">{driverA.code}: {raceH2H.scoreA} HIGHER FINISHES</span>
-          <span className="text-slate-400">RACE HEAD-TO-HEAD</span>
-          <span className="text-amber-400">{driverB.code}: {raceH2H.scoreB} HIGHER FINISHES</span>
+      <div className="mb-6 bg-[#0D121F] p-3 sm:p-4 rounded-xl border border-slate-700">
+        <div className="flex justify-between items-center text-[10px] sm:text-xs font-black mb-2 gap-2">
+          <span className="text-cyan-400 truncate">{driverA.code}: {raceH2H.scoreA} AHEAD</span>
+          <span className="text-slate-400 hidden sm:inline text-center uppercase tracking-wider">H2H FINISHES</span>
+          <span className="text-amber-400 truncate text-right">{driverB.code}: {raceH2H.scoreB} AHEAD</span>
         </div>
 
         <div className="w-full h-5 bg-slate-900 rounded-full overflow-hidden flex border border-slate-800 p-0.5">

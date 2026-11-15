@@ -60,10 +60,25 @@ export const DriverFaceCard: React.FC<DriverFaceCardProps> = ({
     }
   };
 
-  const containerSizes = {
-    sm: 'w-44 sm:w-48 h-60 sm:h-64 shrink-0',
-    md: 'w-56 sm:w-64 h-72 sm:h-80 shrink-0',
-    lg: 'w-64 sm:w-72 h-80 sm:h-96 shrink-0',
+  const sizeStyles: Record<'sm' | 'md' | 'lg', { width: string; minWidth: string; height: string; className: string }> = {
+    sm: {
+      width: '160px',
+      minWidth: '140px',
+      height: '220px',
+      className: 'w-[140px] sm:w-[160px] h-[200px] sm:h-[220px] shrink-0'
+    },
+    md: {
+      width: '220px',
+      minWidth: '180px',
+      height: '280px',
+      className: 'w-[180px] sm:w-[220px] h-[240px] sm:h-[280px] shrink-0'
+    },
+    lg: {
+      width: '260px',
+      minWidth: '220px',
+      height: '340px',
+      className: 'w-[220px] sm:w-[260px] h-[300px] sm:h-[340px] shrink-0'
+    },
   };
 
   const nameSizes = {
@@ -72,11 +87,19 @@ export const DriverFaceCard: React.FC<DriverFaceCardProps> = ({
     lg: 'text-lg',
   };
 
+  const currentSize = sizeStyles[size] || sizeStyles.md;
+
   return (
     <div
       onClick={onClick}
-      style={{ borderColor: finalProfile.teamColor }}
-      className={`relative ${containerSizes[size]} shrink-0 rounded-2xl overflow-hidden border-2 bg-zinc-950 transition-all duration-300 hover:scale-[1.03] hover:shadow-2xl cursor-pointer group shadow-xl ${className}`}
+      style={{
+        borderColor: finalProfile.teamColor,
+        minWidth: currentSize.minWidth,
+        width: currentSize.width,
+        height: currentSize.height,
+        flexShrink: 0
+      }}
+      className={`relative ${currentSize.className} shrink-0 rounded-2xl overflow-hidden border-2 bg-zinc-950 transition-all duration-300 hover:scale-[1.03] hover:shadow-2xl cursor-pointer group shadow-xl ${className}`}
     >
       {/* SVG Texture Filter for Watercolor / Oil Painting Effect */}
       <svg className="hidden">

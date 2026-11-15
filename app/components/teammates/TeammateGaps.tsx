@@ -20,7 +20,7 @@ export const TeammateGaps: React.FC<TeammateGapsProps> = ({ data }) => {
   return (
     <div 
       style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}
-      className="p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
+      className="p-4 sm:p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
     >
       <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
         <div className="flex items-center gap-2">
@@ -34,7 +34,7 @@ export const TeammateGaps: React.FC<TeammateGapsProps> = ({ data }) => {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-3 text-xs">
         {/* POINTS GAP */}
         <div className="bg-[#0D121F] p-4 rounded-xl border border-slate-800">
           <span className="text-[10px] font-bold text-slate-400 block uppercase mb-1">POINTS GAP</span>

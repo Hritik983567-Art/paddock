@@ -91,14 +91,14 @@ export default function AccountSettingsPage() {
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span className="stitch-live-dot shrink-0" />
             <span className="text-cyan-400 font-bold uppercase tracking-wider shrink-0">Pilot Profile</span>
-            <span className="text-slate-500 hidden sm:inline">•</span>
-            <span className="text-white font-semibold truncate hidden sm:inline">Account &amp; Security Credentials</span>
+            <span className="text-slate-500 hidden md:inline">•</span>
+            <span className="text-white font-semibold truncate hidden md:inline">Account &amp; Security Credentials</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="stitch-data-chip text-[9px] text-[#00FF9C] border-[#00FF9C]/30 font-bold whitespace-nowrap">
+            <span className="stitch-data-chip text-[9px] text-[#00FF9C] border-[#00FF9C]/30 font-bold whitespace-nowrap shrink-0">
               SESSION ACTIVE
             </span>
-            <span className="stitch-data-chip text-[9px] text-cyan-400 border-cyan-500/30 hidden sm:inline-flex">
+            <span className="stitch-data-chip text-[9px] text-cyan-400 border-cyan-500/30 hidden sm:inline-flex shrink-0">
               JWT 256-BIT SECURE
             </span>
           </div>
@@ -124,7 +124,7 @@ export default function AccountSettingsPage() {
               </span>
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 overflow-hidden">
               <div className="flex items-center gap-1.5 sm:gap-2 mb-1 flex-wrap">
                 <span className="flex items-center gap-1 shrink-0">
                   <span className="text-[#E10600] font-black tracking-tighter text-xs select-none">///</span>
@@ -132,13 +132,13 @@ export default function AccountSettingsPage() {
                     PILOT PROFILE
                   </span>
                 </span>
-                <span className="text-slate-600 font-sans text-xs hidden xs:inline">•</span>
-                <span className="text-[10px] sm:text-[11px] font-mono text-slate-400 font-semibold uppercase tracking-wider hidden xs:inline">
+                <span className="text-slate-600 font-sans text-xs hidden sm:inline">•</span>
+                <span className="text-[10px] sm:text-[11px] font-mono text-slate-400 font-semibold uppercase tracking-wider hidden sm:inline">
                   TELEMETRY SECTOR
                 </span>
               </div>
               <h1 
-                className="text-lg sm:text-2xl md:text-3xl font-black font-display tracking-tight f1-text-gradient uppercase truncate"
+                className="text-base sm:text-xl md:text-2xl font-black font-display tracking-tight f1-text-gradient uppercase truncate"
                 title={displayName || 'TELEMETRY ANALYST'}
               >
                 {displayName || 'TELEMETRY ANALYST'}
@@ -154,11 +154,11 @@ export default function AccountSettingsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto pt-1 sm:pt-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto pt-2 sm:pt-0 shrink-0 flex-wrap sm:flex-nowrap">
             <button
               type="button"
               onClick={() => setShowAvatarPresets(!showAvatarPresets)}
-              className="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 bg-[#131A26] hover:bg-[#1A2333] border border-white/10 hover:border-amber-400/50 text-amber-400 hover:text-amber-300 font-mono text-[11px] sm:text-xs font-bold rounded-xl transition-all shrink-0 flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] whitespace-nowrap"
+              className="flex-1 sm:flex-initial px-3 sm:px-4 py-2 sm:py-2.5 bg-[#131A26] hover:bg-[#1A2333] border border-white/10 hover:border-amber-400/50 text-amber-400 hover:text-amber-300 font-mono text-[11px] sm:text-xs font-bold rounded-xl transition-all shrink-0 flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] whitespace-nowrap"
               title="Toggle Avatar Presets Picker"
             >
               <span>⚙️ {showAvatarPresets ? 'HIDE AVATARS' : 'CHANGE AVATAR'}</span>
@@ -167,7 +167,7 @@ export default function AccountSettingsPage() {
 
             <button
               onClick={logout}
-              className="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 bg-[#FF3366]/15 hover:bg-[#FF3366]/25 border border-[#FF3366]/40 text-[#FF3366] font-mono font-black text-[11px] sm:text-xs uppercase tracking-wider rounded-xl transition-all shadow-[0_0_12px_rgba(255,51,102,0.15)] flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] whitespace-nowrap"
+              className="flex-1 sm:flex-initial px-3 sm:px-4 py-2 sm:py-2.5 bg-[#FF3366]/15 hover:bg-[#FF3366]/25 border border-[#FF3366]/40 text-[#FF3366] font-mono font-black text-[11px] sm:text-xs uppercase tracking-wider rounded-xl transition-all shadow-[0_0_12px_rgba(255,51,102,0.15)] flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] whitespace-nowrap"
             >
               <span>LOGOUT SESSION</span>
               <span>🚪</span>
@@ -253,8 +253,8 @@ export default function AccountSettingsPage() {
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-[#00F0FF] shrink-0" />
                 <span className="text-cyan-400 font-bold uppercase tracking-wider shrink-0">Identity</span>
-                <span className="text-slate-500">•</span>
-                <span className="text-white font-semibold truncate">Pilot Profile Settings</span>
+                <span className="text-slate-500 hidden sm:inline">•</span>
+                <span className="text-white font-semibold truncate hidden sm:inline">Pilot Profile Settings</span>
               </div>
             </div>
 

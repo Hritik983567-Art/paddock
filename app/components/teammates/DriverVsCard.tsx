@@ -31,20 +31,20 @@ export const DriverVsCard: React.FC<DriverVsCardProps> = ({
       style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}
       className="p-4 sm:p-6 border-2 border-slate-700/80 rounded-xl mb-4 shadow-2xl relative z-10 font-mono"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-7 gap-5 lg:gap-6 items-center">
+      <div className="grid grid-cols-1 xl:grid-cols-7 gap-5 xl:gap-6 items-center">
         {/* DRIVER A CARD */}
-        <div className="lg:col-span-3 bg-[#0D121F] p-4 sm:p-5 rounded-xl border-2 border-cyan-500/60 shadow-xl flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4 sm:gap-5">
+        <div className="xl:col-span-3 bg-[#0D121F] p-4 sm:p-5 rounded-xl border-2 border-cyan-500/60 shadow-xl flex flex-col sm:flex-row xl:flex-col 2xl:flex-row items-center gap-4 sm:gap-5">
           <DriverFaceCard
             driverId={driverA.driverId}
             season={season}
             size="sm"
             apiConstructor={{ constructorId: driverA.teamId, name: driverA.teamName }}
           />
-          <div className="flex-1 text-center sm:text-left lg:text-center xl:text-left w-full sm:w-auto">
+          <div className="flex-1 text-center sm:text-left xl:text-center 2xl:text-left w-full sm:w-auto min-w-0">
             <span className="px-2 py-0.5 text-[10px] font-black uppercase rounded bg-cyan-950 text-cyan-400 border border-cyan-800 inline-block">
               DRIVER A (PRIMARY)
             </span>
-            <h2 className="text-xl font-black text-white mt-1 uppercase font-display">
+            <h2 className="text-lg sm:text-xl font-black text-white mt-1 uppercase font-display truncate">
               {driverA.name}
             </h2>
             <div className="text-xs text-slate-300 font-bold space-y-0.5 mt-1">
@@ -70,7 +70,7 @@ export const DriverVsCard: React.FC<DriverVsCardProps> = ({
         </div>
 
         {/* VS CENTRAL BADGE */}
-        <div className="lg:col-span-1 flex flex-col items-center justify-center my-2 lg:my-0">
+        <div className="xl:col-span-1 flex flex-col items-center justify-center my-2 xl:my-0">
           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#0D121F] border-2 border-slate-700 flex items-center justify-center shadow-2xl">
             <span className="text-lg sm:text-xl font-black italic bg-gradient-to-r from-cyan-400 to-amber-400 bg-clip-text text-transparent">
               VS
@@ -82,18 +82,18 @@ export const DriverVsCard: React.FC<DriverVsCardProps> = ({
         </div>
 
         {/* DRIVER B CARD */}
-        <div className="lg:col-span-3 bg-[#0D121F] p-4 sm:p-5 rounded-xl border-2 border-amber-500/60 shadow-xl flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4 sm:gap-5">
+        <div className="xl:col-span-3 bg-[#0D121F] p-4 sm:p-5 rounded-xl border-2 border-amber-500/60 shadow-xl flex flex-col sm:flex-row xl:flex-col 2xl:flex-row items-center gap-4 sm:gap-5">
           <DriverFaceCard
             driverId={driverB.driverId}
             season={season}
             size="sm"
             apiConstructor={{ constructorId: driverB.teamId, name: driverB.teamName }}
           />
-          <div className="flex-1 text-center sm:text-left lg:text-center xl:text-left w-full sm:w-auto">
+          <div className="flex-1 text-center sm:text-left xl:text-center 2xl:text-left w-full sm:w-auto min-w-0">
             <span className="px-2 py-0.5 text-[10px] font-black uppercase rounded bg-amber-950 text-amber-400 border border-amber-800 inline-block">
               DRIVER B (COMPARISON)
             </span>
-            <h2 className="text-xl font-black text-white mt-1 uppercase font-display">
+            <h2 className="text-lg sm:text-xl font-black text-white mt-1 uppercase font-display truncate">
               {driverB.name}
             </h2>
             <div className="text-xs text-slate-300 font-bold space-y-0.5 mt-1">

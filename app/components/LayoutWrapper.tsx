@@ -113,17 +113,17 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               {mobileMenuOpen ? '✕' : '☰'}
             </button>
             
-            <div className="brand">
-              <span className="dot"></span>PADDOCK<small>ANALYTICS &amp; RACE TRACKER</small>
+            <div className="brand shrink-0">
+              <span className="dot"></span>PADDOCK<small className="hidden xl:block">ANALYTICS &amp; RACE TRACKER</small>
             </div>
 
-            {/* Stitch Live Telemetry Stream Badges */}
-            <div className="hidden lg:flex items-center gap-2 ml-4 pl-4 border-l border-white/10">
+            {/* Stitch Live Telemetry Stream Badges (Only on wide desktop to prevent header wrap on tablet/laptop) */}
+            <div className="hidden xl:flex items-center gap-2 ml-4 pl-4 border-l border-white/10 shrink-0">
               <span className="data-chip px-2.5 py-1 text-[10px] text-emerald-300 font-bold border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
                 <span className="stitch-live-dot"></span>
                 <span>240 FPS (4ms)</span>
               </span>
-              <span className="data-chip px-2.5 py-1 text-[10px] text-cyan-300 font-bold border-cyan-500/30 hidden xl:inline-flex shadow-sm">
+              <span className="data-chip px-2.5 py-1 text-[10px] text-cyan-300 font-bold border-cyan-500/30 hidden 2xl:inline-flex shadow-sm">
                 PIT-WALL TELEMETRY
               </span>
               <span className="data-chip px-2.5 py-1 text-[10px] text-amber-300 font-bold border-amber-500/30 hidden 2xl:inline-flex shadow-sm">
@@ -140,7 +140,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               aria-label="Select F1 Season"
               value={selectedSeason}
               onChange={(e) => setSelectedSeason(e.target.value)}
-              className="max-w-[110px] sm:max-w-none truncate shrink-0 cursor-pointer"
+              className="max-w-[90px] sm:max-w-[120px] md:max-w-[140px] xl:max-w-none truncate shrink-0 cursor-pointer text-xs"
             >
               <option value="2026">2026 (Current Season)</option>
               {seasons.filter(y => String(y) !== '2026').map(y => (
@@ -148,9 +148,9 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               ))}
             </select>
 
-            <div className="flex items-center gap-2 px-2.5 bg-[#0D121F] hover:bg-slate-900 border border-slate-700/80 hover:border-slate-500 focus-within:border-cyan-400 focus-within:ring-1 focus-within:ring-cyan-400/40 rounded-lg shadow-inner h-[36px] shrink-0 transition-all">
-              <div className="w-5 h-5 flex items-center justify-center shrink-0" title={`${(theme === 'default' ? 'checkered' : theme).toUpperCase()} Company Symbol`}>
-                <ConstructorLogo themeId={theme} size={18} />
+            <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 bg-[#0D121F] hover:bg-slate-900 border border-slate-700/80 hover:border-slate-500 focus-within:border-cyan-400 focus-within:ring-1 focus-within:ring-cyan-400/40 rounded-lg shadow-inner h-[34px] sm:h-[36px] shrink-0 transition-all">
+              <div className="w-4.5 h-4.5 sm:w-5 sm:h-5 flex items-center justify-center shrink-0" title={`${(theme === 'default' ? 'checkered' : theme).toUpperCase()} Company Symbol`}>
+                <ConstructorLogo themeId={theme} size={16} />
               </div>
               <label htmlFor="themeSelect" className="sr-only">Select F1 Team Theme</label>
               <select 
@@ -159,30 +159,30 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                 aria-label="Select F1 Team Theme"
                 value={theme === 'default' ? 'checkered' : theme}
                 onChange={(e) => setTheme(e.target.value as F1Theme)}
-                style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}
-                className="bg-transparent border-0 text-slate-200 focus:outline-none max-w-[120px] sm:max-w-none truncate cursor-pointer py-0"
+                style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}
+                className="bg-transparent border-0 text-slate-200 focus:outline-none max-w-[85px] sm:max-w-[110px] md:max-w-[130px] xl:max-w-none truncate cursor-pointer py-0 text-xs"
               >
-                <option value="checkered" className="bg-[#0B0E14] text-white">🏁 Checkered Flag</option>
-                <option value="ferrari" className="bg-[#0B0E14] text-white">Scuderia Ferrari</option>
-                <option value="redbull" className="bg-[#0B0E14] text-white">Red Bull Racing</option>
+                <option value="checkered" className="bg-[#0B0E14] text-white">🏁 Checkered</option>
+                <option value="ferrari" className="bg-[#0B0E14] text-white">Ferrari</option>
+                <option value="redbull" className="bg-[#0B0E14] text-white">Red Bull</option>
                 <option value="mercedes" className="bg-[#0B0E14] text-white">Mercedes-AMG</option>
-                <option value="mclaren" className="bg-[#0B0E14] text-white">McLaren F1</option>
+                <option value="mclaren" className="bg-[#0B0E14] text-white">McLaren</option>
                 <option value="aston" className="bg-[#0B0E14] text-white">Aston Martin</option>
-                <option value="alpine" className="bg-[#0B0E14] text-white">BWT Alpine</option>
-                <option value="haas" className="bg-[#0B0E14] text-white">Haas F1</option>
+                <option value="alpine" className="bg-[#0B0E14] text-white">Alpine</option>
+                <option value="haas" className="bg-[#0B0E14] text-white">Haas</option>
                 <option value="racingbulls" className="bg-[#0B0E14] text-white">Racing Bulls</option>
-                <option value="sauber" className="bg-[#0B0E14] text-white">Stake Sauber</option>
-                <option value="williams" className="bg-[#0B0E14] text-white">Williams Racing</option>
+                <option value="sauber" className="bg-[#0B0E14] text-white">Sauber</option>
+                <option value="williams" className="bg-[#0B0E14] text-white">Williams</option>
               </select>
             </div>
 
             {user && (
               <Link 
                 href="/account"
-                className="flex items-center gap-2 px-2.5 h-[36px] bg-[#0D121F] hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-400 rounded-lg text-xs font-mono transition-all shadow-md group shrink-0"
+                className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 h-[34px] sm:h-[36px] bg-[#0D121F] hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-400 rounded-lg text-xs font-mono transition-all shadow-md group shrink-0"
                 title="View Account Settings & Profile"
               >
-                <div className={`w-6 h-6 rounded-md ${getAvatarPreset(activeAvatarId).bgGradient} ${getAvatarPreset(activeAvatarId).borderColor} border flex items-center justify-center font-black text-[9px] transition-all overflow-hidden shrink-0 shadow relative`}>
+                <div className={`w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-md ${getAvatarPreset(activeAvatarId).bgGradient} ${getAvatarPreset(activeAvatarId).borderColor} border flex items-center justify-center font-black text-[9px] transition-all overflow-hidden shrink-0 shadow relative`}>
                   {getAvatarPreset(activeAvatarId).photoUrl ? (
                     <img
                       src={getAvatarPreset(activeAvatarId).photoUrl}
@@ -196,8 +196,8 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                   </span>
                 </div>
                 <div className="hidden sm:block text-left">
-                  <span className="font-black text-white group-hover:text-cyan-300 block text-[11px] leading-tight transition-colors max-w-[130px] lg:max-w-[170px] truncate">{user.name || user.username}</span>
-                  <span className="text-[9px] text-purple-400 block max-w-[130px] lg:max-w-[170px] truncate">{user.role || 'Paddock Verified Engineer'}</span>
+                  <span className="font-black text-white group-hover:text-cyan-300 block text-[11px] leading-tight transition-colors max-w-[80px] sm:max-w-[100px] md:max-w-[125px] xl:max-w-[170px] truncate">{user.name || user.username}</span>
+                  <span className="text-[9px] text-purple-400 hidden xl:block max-w-[170px] truncate">{user.role || 'Paddock Verified Engineer'}</span>
                 </div>
               </Link>
             )}
@@ -206,9 +206,9 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               id="logoutLink" 
               onClick={logout} 
               aria-label="Log out of Paddock"
-              className="h-[36px] px-3 bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-300 font-mono font-black text-xs rounded-lg transition-all shadow-md flex items-center gap-1.5 shrink-0"
+              className="h-[34px] sm:h-[36px] px-2.5 sm:px-3 bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-300 font-mono font-black text-xs rounded-lg transition-all shadow-md flex items-center gap-1 shrink-0"
             >
-              <span>LOGOUT</span>
+              <span className="hidden sm:inline">LOGOUT</span>
               <span>🚪</span>
             </button>
           </div>

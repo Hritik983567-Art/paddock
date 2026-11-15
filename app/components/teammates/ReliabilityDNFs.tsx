@@ -25,7 +25,7 @@ export const ReliabilityDNFs: React.FC<ReliabilityDNFsProps> = ({ data }) => {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs font-bold">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 text-xs font-bold">
         {/* DRIVER A DNFS */}
         <div className="p-4 bg-[#0D121F] rounded-xl border border-slate-800">
           <div className="flex items-center justify-between mb-2 gap-2">

@@ -650,8 +650,13 @@ a {
 .top-header {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 12px 20px;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 20px;
+    height: 58px;
+    min-height: 58px;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
     background: rgba(21, 24, 30, 0.85);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -888,7 +893,7 @@ a {
 .side-nav {
     position: fixed;
     left: 0;
-    top: 57px;
+    top: 58px;
     bottom: 0;
     width: 214px;
     background: rgba(21, 24, 30, 0.9);
@@ -2672,12 +2677,14 @@ footer {
     }
 }
 
-/* Tablet & iPad Viewports (768px - 1023px) */
-@media (max-width: 1023px) and (min-width: 768px) {
+/* Tablet & Laptop Viewports (768px - 1279px) */
+@media (max-width: 1279px) and (min-width: 768px) {
     .top-header {
-        height: 57px !important;
+        height: 58px !important;
+        min-height: 58px !important;
+        max-height: 58px !important;
         flex-wrap: nowrap !important;
-        padding: 10px 16px !important;
+        padding: 0 16px !important;
     }
 
     .brand small {
@@ -2700,7 +2707,7 @@ footer {
     .side-nav {
         display: block !important;
         position: fixed !important;
-        top: 57px !important;
+        top: 58px !important;
         left: 0 !important;
         bottom: 0 !important;
         width: 214px !important;
