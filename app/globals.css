@@ -852,7 +852,7 @@ a {
     }
 }
 
-@media(max-width: 768px) {
+@media (max-width: 767px) {
     .top-header {
         padding: 10px 14px;
         gap: 10px;
@@ -2674,6 +2674,25 @@ footer {
 
 /* Tablet & iPad Viewports (768px - 1023px) */
 @media (max-width: 1023px) and (min-width: 768px) {
+    .top-header {
+        height: 57px !important;
+        flex-wrap: nowrap !important;
+        padding: 10px 16px !important;
+    }
+
+    .brand small {
+        display: none !important;
+    }
+
+    .header-controls {
+        width: auto !important;
+        margin-top: 0 !important;
+        border-top: none !important;
+        padding-top: 0 !important;
+        flex-wrap: nowrap !important;
+        gap: 8px !important;
+    }
+
     .mobile-subnav-strip {
         display: none !important;
     }
