@@ -392,7 +392,7 @@ export default function LiveTelemetryPage() {
   const [isLiveTransmitting, setIsLiveTransmitting] = useState(false);
   const [showNoticeAlert, setShowNoticeAlert] = useState(true);
   const [weatherData, setWeatherData] = useState<LiveWeatherData | null>(null);
-  const [previewLiveConsole, setPreviewLiveConsole] = useState(false);
+  const [previewLiveConsole, setPreviewLiveConsole] = useState(true);
   const [_nowMs, setNowMs] = useState(Date.now());
   const isLiveTransmittingRef = useRef(false);
   const consecutiveEmptyPollsRef = useRef(0);

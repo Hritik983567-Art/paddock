@@ -190,6 +190,33 @@ export default function OverviewPage() {
           </div>
         </header>
 
+        {/* LIVE RACE INTELLIGENCE // QUICK LAUNCH BANNER */}
+        <div className="p-4 bg-gradient-to-r from-purple-950/60 via-slate-900 to-cyan-950/60 border-2 border-purple-500/50 rounded-xl shadow-2xl relative z-10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-3 h-3 rounded-full bg-purple-400 animate-pulse shadow-[0_0_12px_rgba(168,85,247,0.8)]"></span>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-white uppercase font-display tracking-wider">
+                  LIVE RACE INTELLIGENCE // MULTIVIEW
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-purple-900/80 text-purple-200 border border-purple-500 text-[10px] font-mono font-black">
+                  DEMO ACTIVE
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 font-sans mt-0.5">
+                Real-time 20-driver timing tower, car telemetry ECU gauges, tyre stint timeline &amp; FIA race control.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/live"
+            className="px-4 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-cyan-400 hover:from-purple-400 hover:to-cyan-300 text-slate-950 text-xs font-mono font-black transition-all shadow-[0_0_16px_rgba(168,85,247,0.4)] flex items-center gap-1.5"
+          >
+            <span>LAUNCH MULTIVIEW</span>
+            <span>&rarr;</span>
+          </Link>
+        </div>
+
         {/* HERO: NEXT RACE & LIGHTS OUT COUNTDOWN */}
         <div 
           style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}

@@ -79,7 +79,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
     { name: 'Strategy Lab', path: '/lab' },
     { name: 'Race Predictor', path: '/predictor' },
     { name: 'Race Tracker', path: '/tracker' },
-    { name: 'Live Telemetry', path: '/live' },
+    { name: 'Live Intelligence (DEMO)', path: '/live' },
     { name: 'Account Settings', path: '/account' },
     { name: 'Help & Support', path: '/support' },
   ];
