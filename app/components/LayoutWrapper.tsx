@@ -140,7 +140,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               aria-label="Select F1 Season"
               value={selectedSeason}
               onChange={(e) => setSelectedSeason(e.target.value)}
-              className="max-w-[110px] sm:max-w-none truncate"
+              className="max-w-[110px] sm:max-w-none truncate shrink-0 cursor-pointer"
             >
               <option value="2026">2026 (Current Season)</option>
               {seasons.filter(y => String(y) !== '2026').map(y => (
@@ -148,7 +148,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               ))}
             </select>
 
-            <div className="flex items-center gap-1.5 px-2 bg-[#0D121F] border border-slate-700/80 rounded-lg shadow-inner h-[32px] sm:h-[34px]">
+            <div className="flex items-center gap-2 px-2.5 bg-[#0D121F] hover:bg-slate-900 border border-slate-700/80 hover:border-slate-500 focus-within:border-cyan-400 focus-within:ring-1 focus-within:ring-cyan-400/40 rounded-lg shadow-inner h-[36px] shrink-0 transition-all">
               <div className="w-5 h-5 flex items-center justify-center shrink-0" title={`${(theme === 'default' ? 'checkered' : theme).toUpperCase()} Company Symbol`}>
                 <ConstructorLogo themeId={theme} size={18} />
               </div>
@@ -160,7 +160,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                 value={theme === 'default' ? 'checkered' : theme}
                 onChange={(e) => setTheme(e.target.value as F1Theme)}
                 style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}
-                className="bg-transparent border-0 text-slate-200 focus:outline-none max-w-[120px] sm:max-w-none truncate cursor-pointer py-1"
+                className="bg-transparent border-0 text-slate-200 focus:outline-none max-w-[120px] sm:max-w-none truncate cursor-pointer py-0"
               >
                 <option value="checkered" className="bg-[#0B0E14] text-white">🏁 Checkered Flag</option>
                 <option value="ferrari" className="bg-[#0B0E14] text-white">Scuderia Ferrari</option>
@@ -179,10 +179,10 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
             {user && (
               <Link 
                 href="/account"
-                className="flex items-center gap-2 px-2.5 py-1 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 hover:border-cyan-400 rounded-lg text-xs font-mono transition-all shadow-md group"
+                className="flex items-center gap-2 px-2.5 h-[36px] bg-[#0D121F] hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-400 rounded-lg text-xs font-mono transition-all shadow-md group shrink-0"
                 title="View Account Settings & Profile"
               >
-                <div className={`w-7 h-7 rounded-md ${getAvatarPreset(activeAvatarId).bgGradient} ${getAvatarPreset(activeAvatarId).borderColor} border flex items-center justify-center font-black text-[10px] transition-all overflow-hidden shrink-0 shadow relative`}>
+                <div className={`w-6 h-6 rounded-md ${getAvatarPreset(activeAvatarId).bgGradient} ${getAvatarPreset(activeAvatarId).borderColor} border flex items-center justify-center font-black text-[9px] transition-all overflow-hidden shrink-0 shadow relative`}>
                   {getAvatarPreset(activeAvatarId).photoUrl ? (
                     <img
                       src={getAvatarPreset(activeAvatarId).photoUrl}
@@ -196,8 +196,8 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                   </span>
                 </div>
                 <div className="hidden sm:block text-left">
-                  <span className="font-black text-white group-hover:text-cyan-300 block text-[11px] leading-tight transition-colors">{user.name || user.username}</span>
-                  <span className="text-[9px] text-purple-400 block">{user.role || 'Paddock Verified Engineer'}</span>
+                  <span className="font-black text-white group-hover:text-cyan-300 block text-[11px] leading-tight transition-colors max-w-[130px] lg:max-w-[170px] truncate">{user.name || user.username}</span>
+                  <span className="text-[9px] text-purple-400 block max-w-[130px] lg:max-w-[170px] truncate">{user.role || 'Paddock Verified Engineer'}</span>
                 </div>
               </Link>
             )}
@@ -206,7 +206,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               id="logoutLink" 
               onClick={logout} 
               aria-label="Log out of Paddock"
-              className="px-3 py-1.5 bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-300 font-mono font-black text-xs rounded-lg transition-all shadow-md flex items-center gap-1"
+              className="h-[36px] px-3 bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-300 font-mono font-black text-xs rounded-lg transition-all shadow-md flex items-center gap-1.5 shrink-0"
             >
               <span>LOGOUT</span>
               <span>🚪</span>
