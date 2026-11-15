@@ -85,17 +85,17 @@ export default function AccountSettingsPage() {
   return (
     <div className="max-w-4xl mx-auto py-6 px-4 font-sans text-slate-200">
       {/* Unified Pilot Profile & Avatar Banner Card */}
-      <div className="stitch-card-machined rounded-3xl p-6 sm:p-7 shadow-2xl mb-8 relative z-10">
+      <div className="stitch-card-machined rounded-3xl p-4 sm:p-7 shadow-2xl mb-8 relative z-10 overflow-hidden">
         {/* Stitch Telemetry HUD Header Strip */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-5 text-[10px] font-mono tracking-wider text-slate-400">
-          <div className="flex items-center gap-2">
-            <span className="stitch-live-dot" />
-            <span className="text-cyan-400 font-bold uppercase tracking-wider">Pilot Profile</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-white font-semibold">Account &amp; Security Credentials</span>
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 mb-5 text-[10px] font-mono tracking-wider text-slate-400">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="stitch-live-dot shrink-0" />
+            <span className="text-cyan-400 font-bold uppercase tracking-wider shrink-0">Pilot Profile</span>
+            <span className="text-slate-500 hidden sm:inline">•</span>
+            <span className="text-white font-semibold truncate hidden sm:inline">Account &amp; Security Credentials</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="stitch-data-chip text-[9px] text-[#00FF9C] border-[#00FF9C]/30 font-bold">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="stitch-data-chip text-[9px] text-[#00FF9C] border-[#00FF9C]/30 font-bold whitespace-nowrap">
               SESSION ACTIVE
             </span>
             <span className="stitch-data-chip text-[9px] text-cyan-400 border-cyan-500/30 hidden sm:inline-flex">
@@ -105,8 +105,8 @@ export default function AccountSettingsPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className={`w-16 h-16 rounded-2xl ${activePreset.bgGradient} ${activePreset.borderColor} border-2 ${activePreset.glowShadow} overflow-hidden relative flex items-center justify-center shrink-0 transition-all shadow-xl`}>
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
+            <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ${activePreset.bgGradient} ${activePreset.borderColor} border-2 ${activePreset.glowShadow} overflow-hidden relative flex items-center justify-center shrink-0 transition-all shadow-xl`}>
               {activePreset.photoUrl ? (
                 <img
                   src={activePreset.photoUrl}
@@ -124,26 +124,29 @@ export default function AccountSettingsPage() {
               </span>
             </div>
 
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="flex items-center gap-1">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 mb-1 flex-wrap">
+                <span className="flex items-center gap-1 shrink-0">
                   <span className="text-[#E10600] font-black tracking-tighter text-xs select-none">///</span>
-                  <span className="text-[11px] font-mono tracking-widest text-[#E10600] font-black uppercase">
+                  <span className="text-[10px] sm:text-[11px] font-mono tracking-widest text-[#E10600] font-black uppercase">
                     PILOT PROFILE
                   </span>
                 </span>
-                <span className="text-slate-600 font-sans text-xs">•</span>
-                <span className="text-[11px] font-mono text-slate-400 font-semibold uppercase tracking-wider">
+                <span className="text-slate-600 font-sans text-xs hidden xs:inline">•</span>
+                <span className="text-[10px] sm:text-[11px] font-mono text-slate-400 font-semibold uppercase tracking-wider hidden xs:inline">
                   TELEMETRY SECTOR
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black font-display tracking-tight f1-text-gradient uppercase">
+              <h1 
+                className="text-lg sm:text-2xl md:text-3xl font-black font-display tracking-tight f1-text-gradient uppercase truncate"
+                title={displayName || 'TELEMETRY ANALYST'}
+              >
                 {displayName || 'TELEMETRY ANALYST'}
               </h1>
-              <p className="text-xs text-slate-300 font-mono flex items-center gap-2 mt-0.5">
-                <span className="text-cyan-400 font-bold">{user?.role || 'Paddock Verified Engineer'}</span>
+              <p className="text-xs text-slate-300 font-mono flex items-center gap-2 mt-0.5 flex-wrap">
+                <span className="text-cyan-400 font-bold truncate max-w-[140px] sm:max-w-none">{user?.role || 'Paddock Verified Engineer'}</span>
                 <span>•</span>
-                <span className="text-[#00FF9C] font-semibold flex items-center gap-1">
+                <span className="text-[#00FF9C] font-semibold flex items-center gap-1 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9C] animate-pulse" />
                   Authenticated
                 </span>
@@ -151,11 +154,11 @@ export default function AccountSettingsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto pt-1 sm:pt-0">
             <button
               type="button"
               onClick={() => setShowAvatarPresets(!showAvatarPresets)}
-              className="px-4 py-2.5 bg-[#131A26] hover:bg-[#1A2333] border border-white/10 hover:border-amber-400/50 text-amber-400 hover:text-amber-300 font-mono text-xs font-bold rounded-xl transition-all shrink-0 flex items-center gap-1.5 shadow-md active:scale-[0.98]"
+              className="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 bg-[#131A26] hover:bg-[#1A2333] border border-white/10 hover:border-amber-400/50 text-amber-400 hover:text-amber-300 font-mono text-[11px] sm:text-xs font-bold rounded-xl transition-all shrink-0 flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] whitespace-nowrap"
               title="Toggle Avatar Presets Picker"
             >
               <span>⚙️ {showAvatarPresets ? 'HIDE AVATARS' : 'CHANGE AVATAR'}</span>
@@ -164,7 +167,7 @@ export default function AccountSettingsPage() {
 
             <button
               onClick={logout}
-              className="px-4 py-2.5 bg-[#FF3366]/15 hover:bg-[#FF3366]/25 border border-[#FF3366]/40 text-[#FF3366] font-mono font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-[0_0_12px_rgba(255,51,102,0.15)] flex items-center gap-2 active:scale-[0.98]"
+              className="flex-1 sm:flex-initial px-3 sm:px-4 py-2.5 bg-[#FF3366]/15 hover:bg-[#FF3366]/25 border border-[#FF3366]/40 text-[#FF3366] font-mono font-black text-[11px] sm:text-xs uppercase tracking-wider rounded-xl transition-all shadow-[0_0_12px_rgba(255,51,102,0.15)] flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] whitespace-nowrap"
             >
               <span>LOGOUT SESSION</span>
               <span>🚪</span>
@@ -245,13 +248,13 @@ export default function AccountSettingsPage() {
         <div className="md:col-span-2 space-y-6">
 
           {/* Profile Section */}
-          <div className="stitch-card-machined rounded-3xl p-6 sm:p-7 shadow-xl">
+          <div className="stitch-card-machined rounded-3xl p-4 sm:p-7 shadow-xl">
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-4 text-[10px] font-mono tracking-wider text-slate-400">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#00F0FF]" />
-                <span className="text-cyan-400 font-bold uppercase tracking-wider">Identity</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-[#00F0FF] shrink-0" />
+                <span className="text-cyan-400 font-bold uppercase tracking-wider shrink-0">Identity</span>
                 <span className="text-slate-500">•</span>
-                <span className="text-white font-semibold">Pilot Profile Settings</span>
+                <span className="text-white font-semibold truncate">Pilot Profile Settings</span>
               </div>
             </div>
 
@@ -294,7 +297,7 @@ export default function AccountSettingsPage() {
               <div className="pt-2 flex justify-end">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[#00F0FF] hover:bg-[#33F5FF] text-black font-mono font-black text-xs uppercase tracking-wider rounded-xl shadow-[0_0_16px_rgba(0,240,255,0.3)] transition-all active:scale-[0.98]"
+                  className="w-full sm:w-auto px-6 py-2.5 bg-[#00F0FF] hover:bg-[#33F5FF] text-black font-mono font-black text-xs uppercase tracking-wider rounded-xl shadow-[0_0_16px_rgba(0,240,255,0.3)] transition-all active:scale-[0.98] text-center"
                 >
                   SAVE PROFILE CHANGES
                 </button>
@@ -303,15 +306,15 @@ export default function AccountSettingsPage() {
           </div>
 
           {/* F1 Constructor Theme & Livery Section */}
-          <div className="stitch-card-machined rounded-3xl p-6 sm:p-7 shadow-xl">
+          <div className="stitch-card-machined rounded-3xl p-4 sm:p-7 shadow-xl">
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-4 text-[10px] font-mono tracking-wider text-slate-400">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#00FF9C]" />
-                <span className="text-[#00FF9C] font-bold uppercase tracking-wider">Team Livery</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-[#00FF9C] shrink-0" />
+                <span className="text-[#00FF9C] font-bold uppercase tracking-wider shrink-0">Team Livery</span>
                 <span className="text-slate-500">•</span>
-                <span className="text-white font-semibold">Constructor Themes &amp; Emblem</span>
+                <span className="text-white font-semibold truncate">Constructor Themes &amp; Emblem</span>
               </div>
-              <span className="stitch-data-chip text-[10px] text-cyan-300 font-bold uppercase">
+              <span className="stitch-data-chip text-[10px] text-cyan-300 font-bold uppercase shrink-0">
                 {theme === 'default' ? 'CHECKERED' : theme.toUpperCase()}
               </span>
             </div>
@@ -436,13 +439,13 @@ export default function AccountSettingsPage() {
           </div>
 
           {/* Account Deletion / Data Request */}
-          <div className="stitch-card-machined border-[#FF3366]/30 rounded-3xl p-6 sm:p-7 shadow-xl">
+          <div className="stitch-card-machined border-[#FF3366]/30 rounded-3xl p-4 sm:p-7 shadow-xl">
             <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-3 text-[10px] font-mono tracking-wider text-slate-400">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#FF3366]" />
-                <span className="text-[#FF3366] font-bold uppercase tracking-wider">Data Privacy</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-[#FF3366] shrink-0" />
+                <span className="text-[#FF3366] font-bold uppercase tracking-wider shrink-0">Data Privacy</span>
                 <span className="text-slate-500">•</span>
-                <span className="text-white font-semibold">Account Deletion &amp; Data Erasure</span>
+                <span className="text-white font-semibold truncate">Account Deletion &amp; Data Erasure</span>
               </div>
             </div>
 
