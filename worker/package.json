@@ -1,0 +1,17 @@
+{
+  "name": "paddock-live-worker",
+  "version": "1.0.0",
+  "description": "Persistent Formula 1 live telemetry ingestion daemon for Paddock",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node index.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.112.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  }
+}
