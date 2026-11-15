@@ -2,9 +2,17 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { getTeamColor, getJSON, API_BASE } from '../utils/api';
+import { getJSON, API_BASE } from '../utils/api';
 import CircuitMap from '../components/CircuitMap';
 import { getTrackDefinition } from '../lib/tracksRegistry';
+import { useLiveTelemetry, LiveDriver as TelemetryLiveDriver } from '../lib/liveTelemetryService';
+import { LiveRaceControlHeader } from '../components/live/LiveRaceControlHeader';
+import { LiveTimingTower } from '../components/live/LiveTimingTower';
+import { LiveTyreStrategyMonitor } from '../components/live/LiveTyreStrategyMonitor';
+import { LivePitWallMonitor } from '../components/live/LivePitWallMonitor';
+import { LiveLapSectorMonitor } from '../components/live/LiveLapSectorMonitor';
+import { LiveCarTelemetry } from '../components/live/LiveCarTelemetry';
+import { LiveEventTimeline } from '../components/live/LiveEventTimeline';
 
 export interface SectorData {
   value: string;
@@ -47,53 +55,6 @@ interface LiveDriver {
 }
 
 
-
-function getTyreBadgeStyle(compound: string) {
-  switch (compound) {
-    case 'S':
-      return {
-        bg: '#E10600',
-        text: '#FFFFFF',
-        border: 'rgba(255, 60, 60, 0.7)',
-        glow: 'rgba(225, 6, 0, 0.45)'
-      };
-    case 'M':
-      return {
-        bg: '#FFB800',
-        text: '#0C0E12',
-        border: 'rgba(255, 184, 0, 0.8)',
-        glow: 'rgba(255, 184, 0, 0.45)'
-      };
-    case 'H':
-      return {
-        bg: '#FFFFFF',
-        text: '#0C0E12',
-        border: 'rgba(255, 255, 255, 0.9)',
-        glow: 'rgba(255, 255, 255, 0.3)'
-      };
-    case 'I':
-      return {
-        bg: '#00D2BE',
-        text: '#0C0E12',
-        border: 'rgba(0, 210, 190, 0.8)',
-        glow: 'rgba(0, 210, 190, 0.4)'
-      };
-    case 'W':
-      return {
-        bg: '#2563EB',
-        text: '#FFFFFF',
-        border: 'rgba(37, 99, 235, 0.8)',
-        glow: 'rgba(37, 99, 235, 0.4)'
-      };
-    default:
-      return {
-        bg: '#FFB800',
-        text: '#0C0E12',
-        border: 'rgba(255, 184, 0, 0.8)',
-        glow: 'rgba(255, 184, 0, 0.45)'
-      };
-  }
-}
 
 
 
@@ -430,12 +391,44 @@ export default function LiveTelemetryPage() {
   const [uplinkError, setUplinkError] = useState<string | null>(null);
   const [isLiveTransmitting, setIsLiveTransmitting] = useState(false);
   const [showNoticeAlert, setShowNoticeAlert] = useState(true);
-  const [gapDisplayMode, setGapDisplayMode] = useState<'dual' | 'gap' | 'interval'>('dual');
   const [weatherData, setWeatherData] = useState<LiveWeatherData | null>(null);
   const [previewLiveConsole, setPreviewLiveConsole] = useState(false);
   const [_nowMs, setNowMs] = useState(Date.now());
   const isLiveTransmittingRef = useRef(false);
   const consecutiveEmptyPollsRef = useRef(0);
+
+  // Phase 4 Live Race Intelligence Suite
+  const { session: liveSessionState, mode: telemetryMode, setMode: setTelemetryMode } = useLiveTelemetry('DEMO');
+  const [activeLiveTab, setActiveLiveTab] = useState<string>('multiview');
+  const [selectedLiveDriverNumber, setSelectedLiveDriverNumber] = useState<string>('1');
+
+  const activeDriversList: TelemetryLiveDriver[] = (telemetryMode === 'LIVE' && drivers.length > 0)
+    ? drivers.map(d => ({
+        driverId: d.driverId || d.number,
+        code: d.code,
+        name: d.name,
+        number: d.number,
+        teamId: d.teamId,
+        teamName: d.teamName,
+        position: d.position,
+        gapToLeader: d.gapToLeader ?? 'LEADER',
+        intervalToAhead: d.intervalToAhead ?? '—',
+        positionChange: 0,
+        lastLapTime: d.lastLapTime ?? '—',
+        bestLapTime: d.bestLapTime ?? '—',
+        isFastestLap: d.isFastestLap,
+        isFastestSector: d.isFastestSector,
+        sector1: d.sector1 ? { value: d.sector1.value, isPersonalFastest: d.sector1.isPersonalFastest, isOverallFastest: d.sector1.isOverallFastest } : undefined,
+        sector2: d.sector2 ? { value: d.sector2.value, isPersonalFastest: d.sector2.isPersonalFastest, isOverallFastest: d.sector2.isOverallFastest } : undefined,
+        sector3: d.sector3 ? { value: d.sector3.value, isPersonalFastest: d.sector3.isPersonalFastest, isOverallFastest: d.sector3.isOverallFastest } : undefined,
+        speedTrap: d.speedTrap,
+        tyre: d.tyre || 'M',
+        tyreAge: d.tyreAge || 0,
+        status: (d.status as any) || 'RACING',
+        pitStops: d.pitStops || 0,
+        telemetry: { speed: d.speedTrap || 300, throttle: 100, brake: 0, gear: 8, rpm: 11800, drs: 0 }
+      }))
+    : liveSessionState.drivers;
 
   useEffect(() => {
     isLiveTransmittingRef.current = isLiveTransmitting;
@@ -1473,6 +1466,18 @@ export default function LiveTelemetryPage() {
               <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
+                  onClick={() => {
+                    setPreviewLiveConsole(true);
+                    setTelemetryMode('DEMO');
+                  }}
+                  className="btn flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-xs font-mono font-black text-slate-950 rounded-lg border border-purple-400 bg-gradient-to-r from-purple-400 to-cyan-400 hover:from-purple-300 hover:to-cyan-300 active:scale-[0.98] cursor-pointer transition shadow-[0_0_18px_rgba(168,85,247,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-300"
+                  title="Launch Live Race Intelligence Workspace in Demo Mode"
+                >
+                  <span>🚀</span>
+                  <span>LAUNCH LIVE RACE MULTIVIEW (DEMO PREVIEW)</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setPreviewLiveConsole(true)}
                   className="btn flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-xs font-mono font-bold text-black rounded-lg border border-cyan-400 bg-cyan-400 hover:bg-cyan-300 active:scale-[0.98] cursor-pointer transition shadow-[0_0_15px_rgba(0,240,255,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                   title="Inspect track map and corner analysis in standby mode"
@@ -1494,7 +1499,16 @@ export default function LiveTelemetryPage() {
           </div>
         ) : (
           <>
-            {!isLiveActive && previewLiveConsole && (
+            {/* Phase 4 Live Race Control Header & Mode Switcher */}
+            <LiveRaceControlHeader
+              session={liveSessionState}
+              mode={telemetryMode}
+              onModeChange={setTelemetryMode}
+              activeTab={activeLiveTab}
+              onTabChange={setActiveLiveTab}
+            />
+
+            {!isLiveActive && previewLiveConsole && telemetryMode !== 'DEMO' && (
               <div className="flex items-center justify-between flex-wrap gap-2 px-4 py-2.5 mb-4 rounded-lg bg-cyan-950/40 border border-cyan-500/40 text-xs font-mono text-cyan-300">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
@@ -1643,7 +1657,7 @@ export default function LiveTelemetryPage() {
             </div>
             <CircuitMap 
               circuitId={selectedCircuit} 
-              drivers={isCompetitiveSessionLive ? drivers : []}
+              drivers={activeDriversList as any}
               showStats={false}
               showCorners={true}
               activeDriverCode={activeDriverCode || ''}
@@ -1657,500 +1671,106 @@ export default function LiveTelemetryPage() {
             />
           </div>
 
-          {/* Live Timing Classification Board */}
-          <div className="panel w-full max-w-full overflow-hidden bg-slate-950/80 border border-slate-800 rounded-xl p-4 shadow-xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3 border-b border-slate-800/80 pb-2.5">
-              <div className="flex items-center gap-2.5">
-                <span className={`w-2.5 h-2.5 rounded-full ${isCompetitiveSessionLive ? 'bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]' : 'bg-cyan-400'}`}></span>
-                <h3 className="font-display font-black text-sm text-white uppercase tracking-wider">
-                  {isCompetitiveSessionLive || focusedSession
-                    ? `OFFICIAL LIVE TIMING // ${(focusedSession?.name || activeLiveSession?.name || 'COMPETITIVE SESSION').toUpperCase()}`
-                    : `OFFICIAL LIVE TIMING STANDBY // ${currentVenueName.toUpperCase()}`}
-                </h3>
-                <span className="hidden sm:inline-block text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-800/80 text-cyan-400 border border-cyan-500/30">
-                  {isCompetitiveSessionLive ? 'TRANSMITTING LIVE' : focusedSession?.status === 'LIVE' ? 'TRANSMITTING LIVE' : 'SESSION FOCUS'}
-                </span>
+          {/* Phase 4 Live Race Intelligence Modules Viewport */}
+          {activeLiveTab === 'multiview' && (
+            <div className="flex flex-col gap-5 w-full">
+              {/* Primary Dual View: Timing Tower & Realtime Telemetry HUD */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 w-full">
+                <div className="xl:col-span-7">
+                  <LiveTimingTower
+                    drivers={activeDriversList}
+                    selectedDriverNumber={selectedLiveDriverNumber}
+                    onSelectDriver={setSelectedLiveDriverNumber}
+                  />
+                </div>
+                <div className="xl:col-span-5">
+                  <LiveCarTelemetry
+                    drivers={activeDriversList}
+                    selectedDriverNumber={selectedLiveDriverNumber}
+                    onSelectDriver={setSelectedLiveDriverNumber}
+                  />
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                {/* Sector Micro-split Legend */}
-                <div className="hidden lg:flex items-center gap-2 text-[10px] font-mono px-2 py-1 rounded bg-slate-900/90 border border-slate-800 text-slate-400">
-                  <span className="flex items-center gap-1 text-[#F0ABFC]">
-                    <span className="w-2 h-2 rounded-full bg-[#D946EF]"></span> S-BEST
-                  </span>
-                  <span className="flex items-center gap-1 text-[#34D399]">
-                    <span className="w-2 h-2 rounded-full bg-[#10B981]"></span> P-BEST
-                  </span>
-                  <span className="flex items-center gap-1 text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-slate-500"></span> SECTOR
-                  </span>
-                </div>
+              {/* Secondary Intelligence: Sector Splits */}
+              <LiveLapSectorMonitor
+                drivers={activeDriversList}
+                selectedDriverNumber={selectedLiveDriverNumber}
+                onSelectDriver={setSelectedLiveDriverNumber}
+              />
 
-                {/* Timing View Toggle Buttons */}
-                <div className="flex items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono">
-                  <span className="text-[10px] text-slate-400 uppercase font-semibold px-1 hidden sm:inline">VIEW:</span>
-                  <button
-                    type="button"
-                    onClick={() => setGapDisplayMode('dual')}
-                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition cursor-pointer ${
-                      gapDisplayMode === 'dual'
-                        ? 'bg-[#E10600] text-white shadow-[0_0_8px_rgba(225,6,0,0.5)]'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                    }`}
-                    title="Show both Gap to Leader and Interval to ahead"
-                  >
-                    DUAL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGapDisplayMode('gap')}
-                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition cursor-pointer ${
-                      gapDisplayMode === 'gap'
-                        ? 'bg-[#E10600] text-white shadow-[0_0_8px_rgba(225,6,0,0.5)]'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                    }`}
-                    title="Show Gap to Leader"
-                  >
-                    GAP
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGapDisplayMode('interval')}
-                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition cursor-pointer ${
-                      gapDisplayMode === 'interval'
-                        ? 'bg-[#E10600] text-white shadow-[0_0_8px_rgba(225,6,0,0.5)]'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                    }`}
-                    title="Show Interval to car ahead"
-                  >
-                    INTERVAL
-                  </button>
+              {/* Tertiary Intelligence: Tyre Strategy, Pit Wall & Race Control Stream */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full">
+                <div className="lg:col-span-6">
+                  <LiveTyreStrategyMonitor
+                    drivers={activeDriversList}
+                    stints={liveSessionState.stints}
+                    selectedDriverNumber={selectedLiveDriverNumber}
+                    onSelectDriver={setSelectedLiveDriverNumber}
+                  />
+                </div>
+                <div className="lg:col-span-3">
+                  <LivePitWallMonitor
+                    drivers={activeDriversList}
+                    pitStops={liveSessionState.pitStops}
+                  />
+                </div>
+                <div className="lg:col-span-3">
+                  <LiveEventTimeline
+                    events={liveSessionState.raceControl}
+                  />
                 </div>
               </div>
             </div>
+          )}
 
-            <div style={{ maxHeight: '420px', overflowY: 'auto', overflowX: 'auto' }}>
-              <table style={{ width: '100%', minWidth: gapDisplayMode === 'dual' ? '920px' : '860px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12.5px' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid var(--line)', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--dim)' }}>
-                    <th style={{ padding: '8px 6px', width: '42px' }}>POS</th>
-                    <th style={{ padding: '8px 6px', width: '40px' }}>NUM</th>
-                    <th style={{ padding: '8px 6px', minWidth: '130px' }}>DRIVER</th>
-                    {gapDisplayMode === 'dual' && (
-                      <>
-                        <th style={{ padding: '8px 6px', minWidth: '76px' }}>GAP</th>
-                        <th style={{ padding: '8px 6px', minWidth: '70px' }}>INT</th>
-                      </>
-                    )}
-                    {gapDisplayMode === 'gap' && (
-                      <th style={{ padding: '8px 6px', minWidth: '85px' }}>GAP (LEADER)</th>
-                    )}
-                    {gapDisplayMode === 'interval' && (
-                      <th style={{ padding: '8px 6px', minWidth: '85px' }}>INTERVAL (AHEAD)</th>
-                    )}
-                    <th style={{ padding: '8px 5px', textAlign: 'center', minWidth: '56px' }}>S1</th>
-                    <th style={{ padding: '8px 5px', textAlign: 'center', minWidth: '56px' }}>S2</th>
-                    <th style={{ padding: '8px 5px', textAlign: 'center', minWidth: '56px' }}>S3</th>
-                    <th style={{ padding: '8px 6px', minWidth: '76px' }}>LAST LAP</th>
-                    <th style={{ padding: '8px 6px', minWidth: '82px' }}>BEST LAP</th>
-                    <th style={{ padding: '8px 6px', minWidth: '58px' }}>SPEED</th>
-                    <th style={{ padding: '8px 6px', minWidth: '95px' }}>TYRE &amp; STINT</th>
-                    <th style={{ padding: '8px 6px', minWidth: '76px' }}>STATUS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {drivers.length === 0 ? (
-                    <tr>
-                      <td 
-                        colSpan={gapDisplayMode === 'dual' ? 13 : 12}
-                        style={{
-                          padding: '44px 20px',
-                          textAlign: 'center',
-                          background: 'rgba(15, 23, 42, 0.45)'
-                        }}
-                      >
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', maxWidth: '580px', margin: '0 auto' }}>
-                          <div style={{
-                            width: '46px',
-                            height: '46px',
-                            borderRadius: '12px',
-                            background: proxyStatus === 'OFFLINE' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(225, 6, 0, 0.1)',
-                            border: `1px solid ${proxyStatus === 'OFFLINE' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(225, 6, 0, 0.3)'}`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '22px'
-                          }}>
-                            {proxyStatus === 'OFFLINE' ? '⚠️' : '📡'}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              background: proxyStatus === 'OFFLINE' ? '#EF4444' : '#E8B42A',
-                              boxShadow: `0 0 8px ${proxyStatus === 'OFFLINE' ? 'rgba(239, 68, 68, 0.8)' : 'rgba(232, 180, 42, 0.8)'}`
-                            }}></span>
-                            <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.08em', color: proxyStatus === 'OFFLINE' ? '#EF4444' : '#E8B42A', textTransform: 'uppercase', fontFamily: 'var(--font-mono)' }}>
-                              {proxyStatus === 'OFFLINE' ? 'Uplink Offline / Connection Error' : 'FIA Pit-Wall Telemetry Standby'}
-                            </span>
-                          </div>
-                          <h4 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--paper)', margin: 0 }}>
-                            {proxyStatus === 'OFFLINE' 
-                              ? 'Live Telemetry Uplink Offline' 
-                              : activeLiveSession 
-                                ? `Acquiring ${activeLiveSession.name} Pit-Wall Telemetry` 
-                                : 'Awaiting Live Session Green Flag'}
-                          </h4>
-                          <p style={{ fontSize: '12px', color: 'var(--dim)', lineHeight: 1.6, margin: 0 }}>
-                            {proxyStatus === 'OFFLINE'
-                              ? (uplinkError || 'Live timing proxy server is offline at ws://127.0.0.1:8080 and upstream telemetry feed is unreachable. Launch the local live telemetry service to stream real-time data.')
-                              : activeLiveSession
-                                ? `Official FIA ${activeLiveSession.name} session is currently green-flagged. Connecting to pit-wall telemetry channels.`
-                                : 'Live timing uplink connects directly to official FIA live timing channels. Drivers and real-time lap telemetry stream strictly during official Grand Prix track sessions.'}
-                          </p>
-                          {proxyStatus === 'OFFLINE' && (
-                            <button
-                              type="button"
-                              onClick={connectWebSocket}
-                              className="mt-2 px-4 py-1.5 rounded-lg text-xs font-mono font-bold bg-red-950/40 text-red-300 border border-red-500/40 hover:bg-red-900/40 transition flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <span>🔄</span> Reconnect Telemetry Uplink
-                            </button>
-                          )}
-                          {proxyStatus !== 'OFFLINE' && (
-                            activeLiveSession ? (
-                              <div style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '10px',
-                                padding: '6px 14px',
-                                borderRadius: '20px',
-                                background: 'rgba(16, 185, 129, 0.12)',
-                                border: '1px solid rgba(16, 185, 129, 0.3)',
-                                fontSize: '11.5px',
-                                fontFamily: 'var(--font-mono)',
-                                color: '#34d399',
-                                marginTop: '4px'
-                              }}>
-                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', display: 'inline-block', boxShadow: '0 0 6px #10b981' }} />
-                                <span style={{ color: '#34d399', fontWeight: 700 }}>ACTIVE SESSION: {activeLiveSession.name.toUpperCase()} (IN PROGRESS)</span>
-                                <span style={{ color: 'var(--dim)' }}>•</span>
-                                <span style={{ color: 'var(--paper)' }}>Connecting pit-wall telemetry</span>
-                              </div>
-                            ) : nextUpcomingSession ? (
-                              <div style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '10px',
-                                padding: '6px 14px',
-                                borderRadius: '20px',
-                                background: 'rgba(255, 255, 255, 0.04)',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                                fontSize: '11.5px',
-                                fontFamily: 'var(--font-mono)',
-                                color: 'var(--paper)',
-                                marginTop: '4px'
-                              }}>
-                                <span style={{ color: 'var(--dim)' }}>NEXT SESSION:</span>
-                                <span style={{ color: '#E10600', fontWeight: 700 }}>{nextUpcomingSession.name.toUpperCase()}</span>
-                                {countdownToNext && (
-                                  <>
-                                    <span style={{ color: 'var(--dim)' }}>•</span>
-                                    <span style={{ color: 'var(--cyan)' }}>Starts in {countdownToNext}</span>
-                                  </>
-                                )}
-                              </div>
-                            ) : null
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    drivers.map(row => {
-                    const color = getTeamColor(row.teamId);
-                    const isFastest = row.isFastestSector;
-                    const inPit = row.status === 'IN PIT';
-                    const retired = row.status === 'RETIRED';
-                    const isHovered = activeDriverCode === row.code;
-                    const tyreStyle = getTyreBadgeStyle(row.tyre);
-                    const isOldTyre = (row.tyre === 'S' && row.tyreAge >= 18) || (row.tyre === 'M' && row.tyreAge >= 26) || (row.tyre === 'H' && row.tyreAge >= 36);
-
-                    const renderSector = (sec?: SectorData) => {
-                      if (!sec || !sec.value) {
-                        return <span style={{ color: 'var(--dim)', opacity: 0.5 }}>—</span>;
-                      }
-                      const isOverall = sec.isOverallFastest;
-                      const isPersonal = sec.isPersonalFastest;
-
-                      let bg = 'rgba(255, 255, 255, 0.04)';
-                      let textColor = 'var(--paper)';
-                      let border = '1px solid rgba(255, 255, 255, 0.08)';
-                      let shadow = 'none';
-
-                      if (isOverall) {
-                        bg = 'rgba(217, 70, 239, 0.18)';
-                        textColor = '#F0ABFC';
-                        border = '1px solid rgba(217, 70, 239, 0.5)';
-                        shadow = '0 0 6px rgba(217, 70, 239, 0.35)';
-                      } else if (isPersonal) {
-                        bg = 'rgba(16, 185, 129, 0.18)';
-                        textColor = '#34D399';
-                        border = '1px solid rgba(16, 185, 129, 0.5)';
-                        shadow = '0 0 6px rgba(16, 185, 129, 0.3)';
-                      }
-
-                      return (
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            padding: '2px 5px',
-                            borderRadius: '3px',
-                            fontSize: '11px',
-                            fontFamily: 'var(--font-mono)',
-                            fontWeight: isOverall || isPersonal ? 700 : 500,
-                            background: bg,
-                            color: textColor,
-                            border: border,
-                            boxShadow: shadow,
-                            minWidth: '48px',
-                            textAlign: 'center'
-                          }}
-                          title={isOverall ? 'Session Fastest Sector (Purple)' : isPersonal ? 'Personal Best Sector (Green)' : 'Sector Time'}
-                        >
-                          {sec.value}
-                        </span>
-                      );
-                    };
-
-                    return (
-                      <tr 
-                        key={row.driverId} 
-                        onMouseEnter={() => setActiveDriverCode(row.code)}
-                        onMouseLeave={() => setActiveDriverCode(null)}
-                        style={{ 
-                          borderBottom: '1px solid rgba(42, 47, 58, 0.4)',
-                          opacity: retired ? 0.45 : 1,
-                          background: isHovered 
-                            ? 'rgba(52, 228, 200, 0.1)' 
-                            : inPit 
-                              ? 'rgba(232, 180, 42, 0.06)' 
-                              : 'transparent',
-                          transition: 'background 0.15s ease'
-                        }}
-                      >
-                        <td style={{ padding: '6px 6px', fontWeight: 'bold', color: isHovered ? 'var(--cyan)' : 'inherit' }}>
-                          P{row.position}
-                        </td>
-                        <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)', color: 'var(--dim)' }}>
-                          #{row.number}
-                        </td>
-                        <td style={{ padding: '6px 6px', fontWeight: 600 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ width: '3.5px', height: '16px', background: color, display: 'inline-block', borderRadius: '1.5px', boxShadow: `0 0 6px ${color}80` }}></span>
-                            <span style={{ color: 'var(--paper)', letterSpacing: '0.01em' }}>{row.name}</span>
-                          </div>
-                        </td>
-
-                        {gapDisplayMode === 'dual' && (
-                          <>
-                            <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)' }}>
-                              {row.position === 1 ? (
-                                <span style={{ color: 'var(--green)', fontWeight: 700 }}>LEADER</span>
-                              ) : (
-                                <span style={{ color: 'var(--paper)' }}>+{row.gapToLeader.toFixed(3)}s</span>
-                              )}
-                            </td>
-                            <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)', color: 'var(--dim)' }}>
-                              {row.position === 1 ? (
-                                <span>—</span>
-                              ) : (
-                                <span>+{(row.intervalToAhead ?? 0).toFixed(3)}s</span>
-                              )}
-                            </td>
-                          </>
-                        )}
-                        {gapDisplayMode === 'gap' && (
-                          <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)' }}>
-                            {row.position === 1 ? (
-                              <span style={{ color: 'var(--green)', fontWeight: 700 }}>LEADER</span>
-                            ) : (
-                              <span style={{ color: 'var(--paper)' }}>+{row.gapToLeader.toFixed(3)}s</span>
-                            )}
-                          </td>
-                        )}
-                        {gapDisplayMode === 'interval' && (
-                          <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)' }}>
-                            {row.position === 1 ? (
-                              <span style={{ color: 'var(--green)', fontWeight: 700 }}>LEADER</span>
-                            ) : (
-                              <span style={{ color: 'var(--paper)' }}>+{(row.intervalToAhead ?? 0).toFixed(3)}s</span>
-                            )}
-                          </td>
-                        )}
-
-                        {/* Micro-Sectors S1, S2, S3 */}
-                        <td style={{ padding: '6px 4px', textAlign: 'center' }}>
-                          {renderSector(row.sector1)}
-                        </td>
-                        <td style={{ padding: '6px 4px', textAlign: 'center' }}>
-                          {renderSector(row.sector2)}
-                        </td>
-                        <td style={{ padding: '6px 4px', textAlign: 'center' }}>
-                          {renderSector(row.sector3)}
-                        </td>
-
-                        {/* Last Lap Time */}
-                        <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)' }}>
-                          <span style={{ 
-                            color: isFastest ? '#D946EF' : 'var(--paper)', 
-                            fontWeight: isFastest ? 700 : 500,
-                            textShadow: isFastest ? '0 0 8px rgba(217, 70, 239, 0.5)' : 'none'
-                          }}>
-                            {row.lastLapTime}
-                          </span>
-                        </td>
-
-                        {/* Best Lap Time with Purple FL Badge */}
-                        <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ 
-                              color: row.isFastestLap ? '#D946EF' : 'var(--paper)', 
-                              fontWeight: row.isFastestLap ? 700 : 500,
-                              textShadow: row.isFastestLap ? '0 0 8px rgba(217, 70, 239, 0.5)' : 'none'
-                            }}>
-                              {row.bestLapTime || row.lastLapTime}
-                            </span>
-                            {row.isFastestLap && (
-                              <span 
-                                style={{
-                                  background: 'rgba(217, 70, 239, 0.2)',
-                                  color: '#F0ABFC',
-                                  border: '1px solid rgba(217, 70, 239, 0.5)',
-                                  borderRadius: '3px',
-                                  fontSize: '9.5px',
-                                  padding: '0.5px 3.5px',
-                                  fontWeight: 800,
-                                  boxShadow: '0 0 6px rgba(217, 70, 239, 0.35)'
-                                }}
-                                title="Fastest Lap of Session (Purple FL)"
-                              >
-                                FL
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)', color: 'var(--dim)' }}>
-                          {row.speedTrap} <small style={{ fontSize: '10px' }}>km/h</small>
-                        </td>
-
-                        <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                            <span 
-                              style={{
-                                background: tyreStyle.bg,
-                                color: tyreStyle.text,
-                                border: `1.5px solid ${tyreStyle.border}`,
-                                boxShadow: `0 0 8px ${tyreStyle.glow}`,
-                                width: '20px',
-                                height: '20px',
-                                borderRadius: '50%',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 900,
-                                fontSize: '11px',
-                                fontFamily: 'var(--font-display)',
-                                lineHeight: 1
-                              }}
-                              title={`Pirelli Compound: ${row.tyre === 'S' ? 'Soft' : row.tyre === 'M' ? 'Medium' : row.tyre === 'H' ? 'Hard' : row.tyre}`}
-                            >
-                              {row.tyre}
-                            </span>
-                            <span style={{ 
-                              fontSize: '11.5px', 
-                              fontWeight: 600,
-                              color: isOldTyre ? 'var(--amber)' : 'var(--paper)' 
-                            }}>
-                              {row.tyreAge}L
-                            </span>
-                            {row.pitStops && row.pitStops > 0 ? (
-                              <span style={{
-                                fontSize: '9px',
-                                padding: '1px 3px',
-                                borderRadius: '2px',
-                                background: 'rgba(255, 255, 255, 0.08)',
-                                color: 'var(--dim)',
-                                border: '1px solid rgba(255, 255, 255, 0.1)'
-                              }} title={`${row.pitStops} Pit Stop${row.pitStops > 1 ? 's' : ''}`}>
-                                {row.pitStops}P
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-
-                        <td style={{ padding: '6px 6px', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
-                          {inPit ? (
-                            <span style={{ 
-                              color: '#FFB800', 
-                              background: 'rgba(255, 184, 0, 0.15)', 
-                              border: '1px solid rgba(255, 184, 0, 0.4)',
-                              padding: '2px 6px', 
-                              borderRadius: '4px',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              boxShadow: '0 0 8px rgba(255, 184, 0, 0.3)'
-                            }}>
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#FFB800' }}></span>
-                              IN PIT
-                            </span>
-                          ) : retired ? (
-                            <span style={{ 
-                              color: '#EF4444', 
-                              background: 'rgba(239, 68, 68, 0.15)', 
-                              border: '1px solid rgba(239, 68, 68, 0.4)',
-                              padding: '2px 6px', 
-                              borderRadius: '4px',
-                              fontWeight: 700 
-                            }}>
-                              OUT
-                            </span>
-                          ) : isCompetitiveSessionLive ? (
-                            <span style={{ 
-                              color: 'var(--green)', 
-                              fontWeight: 600,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px'
-                            }}>
-                              <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--green)' }}></span>
-                              RACING
-                            </span>
-                          ) : (
-                            <span style={{ 
-                              color: 'var(--cyan)', 
-                              fontWeight: 600,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px'
-                            }}>
-                              <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--cyan)' }}></span>
-                              {row.status || 'STANDBY'}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-              </table>
+          {activeLiveTab === 'timing' && (
+            <div className="w-full">
+              <LiveTimingTower
+                drivers={activeDriversList}
+                selectedDriverNumber={selectedLiveDriverNumber}
+                onSelectDriver={setSelectedLiveDriverNumber}
+              />
             </div>
-          </div>
+          )}
+
+          {activeLiveTab === 'strategy' && (
+            <div className="w-full">
+              <LiveTyreStrategyMonitor
+                drivers={activeDriversList}
+                stints={liveSessionState.stints}
+                selectedDriverNumber={selectedLiveDriverNumber}
+                onSelectDriver={setSelectedLiveDriverNumber}
+              />
+            </div>
+          )}
+
+          {activeLiveTab === 'telemetry' && (
+            <div className="w-full">
+              <LiveCarTelemetry
+                drivers={activeDriversList}
+                selectedDriverNumber={selectedLiveDriverNumber}
+                onSelectDriver={setSelectedLiveDriverNumber}
+              />
+            </div>
+          )}
+
+          {activeLiveTab === 'pitwall' && (
+            <div className="w-full">
+              <LivePitWallMonitor
+                drivers={activeDriversList}
+                pitStops={liveSessionState.pitStops}
+              />
+            </div>
+          )}
+
+          {activeLiveTab === 'timeline' && (
+            <div className="w-full">
+              <LiveEventTimeline
+                events={liveSessionState.raceControl}
+              />
+            </div>
+          )}
 
           {/* Mission Control // Race Director Live Feed */}
           <div className="panel w-full max-w-full overflow-hidden bg-slate-950/80 border border-slate-800 rounded-xl p-4 shadow-xl">
