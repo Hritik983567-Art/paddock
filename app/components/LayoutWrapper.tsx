@@ -117,8 +117,16 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
   const profileMenuRef = React.useRef<HTMLDivElement>(null);
 
   const activeNavKey = PRIMARY_NAV.find((n) => isNavActive(n, pathname))?.path || '/';
-  const desktopGlide = useGlideIndicator(activeNavKey);
-  const tabletGlide = useGlideIndicator(activeNavKey);
+  const {
+    containerRef: desktopContainerRef,
+    registerItem: registerDesktopItem,
+    style: desktopGlideStyle,
+  } = useGlideIndicator(activeNavKey);
+  const {
+    containerRef: tabletContainerRef,
+    registerItem: registerTabletItem,
+    style: tabletGlideStyle,
+  } = useGlideIndicator(activeNavKey);
 
   React.useEffect(() => {
     setDrawerOpen(false);
@@ -187,19 +195,19 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
 
           {/* Desktop 8-Tab Navigation (>= 1024px) with Tap Pill Glide */}
           <nav
-            ref={desktopGlide.containerRef}
+            ref={desktopContainerRef}
             aria-label="Primary navigation"
             className="relative hidden lg:flex items-center gap-1 overflow-x-auto py-1"
           >
-            {desktopGlide.style.ready && (
+            {desktopGlideStyle.ready && (
               <span
                 aria-hidden="true"
                 className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-[5px] bg-white/[0.06] border-b-[2px] border-[#FF1801] shadow-[0_6px_16px_-6px_rgba(255,24,1,0.65)] ${
-                  desktopGlide.style.animated ? 'pk-pill-glide' : ''
+                  desktopGlideStyle.animated ? 'pk-pill-glide' : ''
                 }`}
                 style={{
-                  transform: `translate3d(${desktopGlide.style.x}px, 0, 0)`,
-                  width: `${desktopGlide.style.width}px`,
+                  transform: `translate3d(${desktopGlideStyle.x}px, 0, 0)`,
+                  width: `${desktopGlideStyle.width}px`,
                 }}
               />
             )}
@@ -208,7 +216,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               return (
                 <Link
                   key={item.path}
-                  ref={desktopGlide.registerItem(item.path)}
+                  ref={registerDesktopItem(item.path)}
                   href={item.path}
                   aria-current={active ? 'page' : undefined}
                   className={`relative z-10 px-3 py-2 font-label text-[12px] font-semibold tracking-[0.03em] whitespace-nowrap transition-colors duration-300 pk-press-squash ${
@@ -320,19 +328,19 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         {/* Tablet 8-Tab Row (768px - 1023px — Matches home_tablet_768) with Tap Pill Glide */}
         <nav
-          ref={tabletGlide.containerRef}
+          ref={tabletContainerRef}
           aria-label="Tablet navigation"
           className="relative hidden md:flex lg:hidden items-center justify-between border-t border-[#2E3746] px-4 py-1 overflow-x-auto bg-[#0C1017]"
         >
-          {tabletGlide.style.ready && (
+          {tabletGlideStyle.ready && (
             <span
               aria-hidden="true"
               className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-[5px] bg-white/[0.06] border-b-[2px] border-[#FF1801] shadow-[0_6px_16px_-6px_rgba(255,24,1,0.65)] ${
-                tabletGlide.style.animated ? 'pk-pill-glide' : ''
+                tabletGlideStyle.animated ? 'pk-pill-glide' : ''
               }`}
               style={{
-                transform: `translate3d(${tabletGlide.style.x}px, 0, 0)`,
-                width: `${tabletGlide.style.width}px`,
+                transform: `translate3d(${tabletGlideStyle.x}px, 0, 0)`,
+                width: `${tabletGlideStyle.width}px`,
               }}
             />
           )}
@@ -341,7 +349,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
             return (
               <Link
                 key={item.path}
-                ref={tabletGlide.registerItem(item.path)}
+                ref={registerTabletItem(item.path)}
                 href={item.path}
                 aria-current={active ? 'page' : undefined}
                 className={`relative z-10 px-3 py-2 font-label text-[12px] font-semibold whitespace-nowrap transition-colors duration-300 pk-press-squash ${

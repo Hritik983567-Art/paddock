@@ -135,6 +135,6 @@ Playwright configuration lives at [`playwright.config.ts`](./playwright.config.t
 ## 📋 Known Deferred Items
 
 - **Explore 3D WebGL viewer**: [`app/lib/circuitMesh.ts`](./app/lib/circuitMesh.ts) defines `buildCircuitMesh` using `three`, but no WebGL `<canvas>` viewer is mounted on `/gallery` yet.
-- **Pre-existing ESLint findings**: `npm run lint` currently reports pre-existing warnings/errors (15 errors / 36 warnings, e.g., `react-hooks/refs`, `react-hooks/immutability`) outside the motion rollout.
+- **Pre-existing ESLint warnings**: `npm run lint` passes with `0` errors and `36` non-blocking warnings (unused vars / exhaustive-deps hints).
 - **Live Supabase profile/presets**: `GET /api/profile` and `telemetry_presets` CRUD require a real signed-in Supabase Auth session (they report errors honestly under the local dev bypass).
 - **Housekeeping**: Explore top header badges still display legacy `24 CIRCUITS` / `1950–2026` copy, and `app/gallery/components/CircuitSelector.tsx` is unused.

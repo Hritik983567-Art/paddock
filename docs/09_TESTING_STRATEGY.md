@@ -102,7 +102,7 @@ To validate 60 FPS render stability without anecdotal claims, measurements were 
 The codebase undergoes regular full-compilation verification to ensure type safety and error-free builds:
 - **TypeScript 5 Compilation**: Enforces `strict: true` — `npx tsc --noEmit` exits `0`.
 - **Production Route Compilation**: **38 out of 38** Next.js routes compile cleanly via `next build --webpack` (static + dynamic App Router & API routes).
-- **ESLint Status**: `npm run lint` currently has pre-existing findings (`15` errors / `36` warnings) tracked as deferred cleanup.
+- **ESLint Status**: `npm run lint` exits `0` (`0` errors, `36` non-blocking warnings).
 
 ---
 

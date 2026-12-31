@@ -555,6 +555,10 @@ export default function RacePredictorPage() {
     return () => { active = false; };
   }, [currentRaw]);
 
+  const [myPickStatus, setMyPickStatus] = useState<ProgressButtonStatus>('idle');
+  const [savedPickList, setSavedPickList] = useState<Array<{ key: string; season: string; round: string; p1: string; p2: string; p3: string; savedAt: string }>>([]);
+  const { showToast } = useToast();
+
   const pickKey = `paddock_user_pick_${activeSeason}_${selectedRound}`;
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -572,10 +576,6 @@ export default function RacePredictorPage() {
     setMyPickSaved(false);
     setMyPickStatus('idle');
   }, [pickKey]);
-
-  const [myPickStatus, setMyPickStatus] = useState<ProgressButtonStatus>('idle');
-  const [savedPickList, setSavedPickList] = useState<Array<{ key: string; season: string; round: string; p1: string; p2: string; p3: string; savedAt: string }>>([]);
-  const { showToast } = useToast();
 
   const refreshSavedPickList = useCallback(() => {
     if (typeof window === 'undefined') return;
