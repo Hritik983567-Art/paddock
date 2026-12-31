@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSeason } from '../contexts/SeasonContext';
+import { Skeleton, SkeletonCard, SkeletonChartPanel, SkeletonStat } from '../components/ui/Skeleton';
 import {
   fetchSeasonTeams,
   loadTeammateComparison,
@@ -116,19 +117,25 @@ export default function TeammatesPage() {
           onToggleMode={setMode}
         />
 
-        {/* Loading Indicator */}
+        {/* Loading Skeleton */}
         {(loadingTeams || loadingData) && (
-          <div 
-            style={{ backgroundColor: '#070A10', background: '#070A10', opacity: 1 }}
-            className="p-12 text-center border-2 border-slate-700/80 rounded-xl shadow-2xl font-mono mb-4"
-          >
-            <span className="w-8 h-8 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin inline-block mb-3"></span>
-            <h2 className="text-base font-black text-white uppercase tracking-wider">
-              LOADING TEAMMATE COMPARISON DATA...
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Fetching real historical F1 race results, qualifying classifications, and driver standings.
-            </p>
+          <div role="status" aria-label="Loading teammate comparison" className="space-y-4 mb-4">
+            <span className="sr-only">Loading teammate comparison data…</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[0, 1].map((i) => (
+                <SkeletonCard key={i} className="p-5 flex items-center gap-4">
+                  <Skeleton className="w-16 h-16 shrink-0" rounded="lg" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-5 w-40" />
+                    <Skeleton className="h-3 w-28" subtle />
+                  </div>
+                </SkeletonCard>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[0, 1, 2, 3].map((i) => <SkeletonStat key={i} />)}
+            </div>
+            <SkeletonChartPanel height="h-[200px]" variant="line" />
           </div>
         )}
 
@@ -157,38 +164,54 @@ export default function TeammatesPage() {
               season={selectedSeason}
             />
 
-            {/* 2. Immediate Teammate Battle Overview */}
-            <TeammateBattleOverview data={data} />
+            {data.isPreSeason ? (
+              <div className="mt-4 p-6 rounded-xl bg-[#0C1017] border border-[#00F0FF]/40 text-center space-y-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#141923] border border-[#00F0FF]/30 font-mono text-[10px] font-bold uppercase tracking-wider text-[#00F0FF]">
+                  Official {selectedSeason} Pre-Season Lineup Confirmed
+                </span>
+                <h2 className="text-lg font-display font-bold text-white uppercase">
+                  {data.teamName} — {data.driverA.name} (#{data.driverA.permanentNumber}) vs {data.driverB.name} (#{data.driverB.permanentNumber})
+                </h2>
+                <p className="text-xs text-slate-400 max-w-xl mx-auto">
+                  Head-to-head qualifying deltas, race finishing records, points progression, and reliability comparisons activate once official {selectedSeason} Round 1 results are published.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* 2. Immediate Teammate Battle Overview */}
+                <TeammateBattleOverview data={data} />
 
-            {/* 3. Central Head-to-Head Scorecard */}
-            <H2HScorecard data={data} />
+                {/* 3. Central Head-to-Head Scorecard */}
+                <H2HScorecard data={data} />
 
-            {/* 4. Qualifying H2H & Race H2H Side-by-Side */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <QualifyingH2H data={data} />
-              <RaceH2H data={data} />
-            </div>
+                {/* 4. Qualifying H2H & Race H2H Side-by-Side */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <QualifyingH2H data={data} />
+                  <RaceH2H data={data} />
+                </div>
 
-            {/* 5. Championship Points Progression SVG Chart */}
-            <PointsProgressionChart data={data} />
+                {/* 5. Championship Points Progression SVG Chart */}
+                <PointsProgressionChart data={data} />
 
-            {/* 6. Race-by-Race Qualifying & Finish Position Charts */}
-            <PositionHistoryCharts data={data} />
+                {/* 6. Race-by-Race Qualifying & Finish Position Charts */}
+                <PositionHistoryCharts data={data} />
 
-            {/* 7. Recent Form (Last 5 Races) & Teammate Gaps */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <RecentForm data={data} />
-              <TeammateGaps data={data} />
-            </div>
+                {/* 7. Recent Form (Last 5 Races) & Teammate Gaps */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <RecentForm data={data} />
+                  <TeammateGaps data={data} />
+                </div>
 
-            {/* 8. Circuit Performance & Reliability / DNFs */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <CircuitPerformance data={data} />
-              <ReliabilityDNFs data={data} />
-            </div>
+                {/* 8. Circuit Performance & Reliability / DNFs */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <CircuitPerformance data={data} />
+                  <ReliabilityDNFs data={data} />
+                </div>
 
-            {/* 10. Expandable Sortable Race-by-Race Table */}
-            <RaceByRaceTable data={data} />
+                {/* 10. Expandable Sortable Race-by-Race Table */}
+                <RaceByRaceTable data={data} />
+              </>
+            )}
           </div>
         )}
       </div>

@@ -19,7 +19,7 @@ interface AuthContextType {
   register: (name: string, email: string, pass: string, team?: string) => Promise<{ success: boolean; message?: string }>;
   loginWithGoogle: (credential?: string) => Promise<boolean>;
   logout: () => void;
-  updateProfile: (updatedData: { name?: string; role?: string }) => Promise<void>;
+  updateProfile: (updatedData: { name?: string; role?: string; team?: string }) => Promise<void>;
   isLoading: boolean;
 }
 
@@ -40,20 +40,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch('/api/auth/verify');
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.authenticated && data.user) {
-          const userObj = {
+          let userObj = {
             ...data.user,
             name: localCustomName || data.user.name || data.user.username
           };
+          // Hydrate real Supabase profile fields when available (never fakes success on 404/503)
+          try {
+            const profRes = await fetch('/api/profile');
+            if (profRes.ok) {
+              const profData = await profRes.json().catch(() => ({}));
+              if (profData?.success && profData.profile) {
+                userObj = {
+                  ...userObj,
+                  name: localCustomName || profData.profile.full_name || userObj.name,
+                  team: profData.profile.preferred_team || userObj.team,
+                  role: profData.profile.role || userObj.role,
+                };
+              }
+            }
+          } catch {
+            // Keep verified JWT claims if profile service is unavailable
+          }
           setUser(userObj);
           setIsAuthenticated(true);
           return;
         }
 
-        // 2. Seamless local pit-wall login for local developer experience
-        const isLocalHost = typeof window !== 'undefined' && 
+        // 2. Opt-in local pit-wall dev bypass ONLY when explicitly enabled via env var
+        const isLocalHost = typeof window !== 'undefined' &&
           (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+        const devBypassEnabled = process.env.NEXT_PUBLIC_ENABLE_DEV_AUTH_BYPASS === 'true';
 
-        if (isLocalHost && process.env.NODE_ENV === 'development') {
+        if (isLocalHost && process.env.NODE_ENV === 'development' && devBypassEnabled) {
           try {
             const devRes = await fetch('/api/auth/login', {
               method: 'POST',
@@ -230,16 +248,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateProfile = async (updatedData: { name?: string; role?: string }): Promise<void> => {
+  const updateProfile = async (updatedData: { name?: string; role?: string; team?: string }): Promise<void> => {
     if (updatedData.name !== undefined && typeof window !== 'undefined') {
       localStorage.setItem('paddock_user_display_name', updatedData.name);
     }
 
     try {
+      const metaPatch: Record<string, string> = {};
       if (updatedData.name) {
-        await supabase.auth.updateUser({
-          data: { full_name: updatedData.name, name: updatedData.name }
-        });
+        metaPatch.full_name = updatedData.name;
+        metaPatch.name = updatedData.name;
+      }
+      if (updatedData.team) {
+        metaPatch.team = updatedData.team;
+      }
+      if (Object.keys(metaPatch).length > 0) {
+        await supabase.auth.updateUser({ data: metaPatch });
+      }
+      const { data: sessionRes } = await supabase.auth.getSession();
+      const uid = sessionRes?.session?.user?.id;
+      if (uid) {
+        const profilePatch: Record<string, string> = {};
+        if (updatedData.name) profilePatch.full_name = updatedData.name;
+        if (updatedData.team) profilePatch.preferred_team = updatedData.team;
+        if (Object.keys(profilePatch).length > 0) {
+          await supabase.from('profiles').update(profilePatch).eq('id', uid);
+        }
+      } else {
+        // Cookie-only JWT session: persist via server-side authenticated PATCH /api/profile
+        const apiPatch: Record<string, string> = {};
+        if (updatedData.name) apiPatch.full_name = updatedData.name;
+        if (updatedData.team) apiPatch.preferred_team = updatedData.team;
+        if (Object.keys(apiPatch).length > 0) {
+          await fetch('/api/profile', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(apiPatch),
+          }).catch(() => null);
+        }
       }
     } catch {
       // ignore offline / local session fallback errors
@@ -273,10 +319,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
 
-    // 3. Clear browser storage to prevent auto-login on refresh
+    // 3. Clear ONLY authentication/session keys — preserve user bookmarks, activity, avatar & local picks
     if (typeof window !== 'undefined') {
       try {
-        localStorage.clear();
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k) continue;
+          if (
+            k.startsWith('sb-') ||
+            k.startsWith('supabase.') ||
+            k.startsWith('paddock_auth') ||
+            k === 'paddock_token' ||
+            k === 'paddock_session'
+          ) {
+            keysToRemove.push(k);
+          }
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
         sessionStorage.clear();
       } catch {
         // ignore

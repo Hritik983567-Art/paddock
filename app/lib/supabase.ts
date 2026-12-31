@@ -26,5 +26,6 @@ export interface SavedTelemetryPreset {
   circuit_id: string;
   driver_1: string;
   driver_2: string;
+  notes?: string | null;
   created_at: string;
 }

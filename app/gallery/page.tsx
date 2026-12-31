@@ -13,6 +13,18 @@ import {
   getCircuitTotalCorners,
   TOTAL_TURNS_BY_CIRCUIT
 } from '../lib/circuitGalleryRegistry';
+import { toggleSavedItem, isItemSaved, recordActivity, subscribePaddockStore } from '../lib/paddockStore';
+import {
+  ChartDrawReveal,
+  GlideSegmented,
+  InteractiveCard,
+  MagneticButton,
+  MagneticLink,
+  OriginMenu,
+  ParallaxMedia,
+  RollingCounter,
+} from '../components/ui/Motion';
+import { useToast } from '../components/ui/Toast';
 
 import {
   SUPPORTED_CIRCUITS,
@@ -46,10 +58,18 @@ function GalleryContent() {
   const [selectedMedia, setSelectedMedia] = useState<GalleryMediaItem | null>(null);
   const [activeCornerDetails, setActiveCornerDetails] = useState<CircuitCorner | null>(null);
   const [isMounted, setIsMounted] = useState(false);
+  const [isCircuitSaved, setIsCircuitSaved] = useState(false);
+  const { showToast } = useToast();
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  useEffect(() => {
+    const syncSaved = () => setIsCircuitSaved(isItemSaved(`circuit_${selectedCircuitId}`));
+    syncSaved();
+    return subscribePaddockStore(syncSaved);
+  }, [selectedCircuitId]);
 
   const lastUrlCircuitRef = useRef<string | null>(targetCircuitFromUrl || 'monza');
 
@@ -306,6 +326,20 @@ function GalleryContent() {
   };
 
   const [eraFilter, setEraFilter] = useState<'all' | 'calendar' | 'historic'>('all');
+  const [circuitMenuOpen, setCircuitMenuOpen] = useState(false);
+  const [circuitSearch, setCircuitSearch] = useState('');
+  const circuitMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!circuitMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (circuitMenuRef.current && !circuitMenuRef.current.contains(e.target as Node)) {
+        setCircuitMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [circuitMenuOpen]);
 
   const filteredCircuits = useMemo(() => {
     return SUPPORTED_CIRCUITS.filter(c => {
@@ -336,6 +370,16 @@ function GalleryContent() {
   }, [filteredCircuits, selectedCircuitId]);
 
   const selectableCircuits = filteredCircuits;
+  const menuCircuits = useMemo(() => {
+    const q = circuitSearch.trim().toLowerCase();
+    if (!q) return selectableCircuits;
+    return selectableCircuits.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.country.toLowerCase().includes(q) ||
+        c.id.toLowerCase().includes(q)
+    );
+  }, [selectableCircuits, circuitSearch]);
 
   const handlePrevCircuit = useCallback(() => {
     if (filteredCircuits.length === 0) return;
@@ -375,74 +419,224 @@ function GalleryContent() {
   const isCurrentCalendar = CALENDAR_CIRCUITS_IDS.has(selectedCircuitId);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-2 sm:p-4.5 space-y-3 sm:space-y-3.5">
-      {/* Unified Clean Header & Circuit Navigator */}
-      <section className="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-3 sm:p-4.5 shadow-xl backdrop-blur-xl space-y-3">
-        {/* Top Bar: Title, Era Segmented Switcher (Search Box Removed as Requested) */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3.5 border-b border-slate-800/70">
+    <div className="flex flex-col gap-6 text-white">
+      {/* STITCH EXPLORE FORMULA 1 HUB HEADER */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="flex items-center gap-1">
-                <span className="text-[#E10600] font-black tracking-tighter text-xs select-none">///</span>
-                <span className="text-[11px] font-display tracking-widest text-[#E10600] font-black uppercase">
-                  F1 CORNER RECONNAISSANCE
-                </span>
-              </span>
-              <span className="text-slate-700 font-sans text-xs">•</span>
-              <span className="text-[11px] font-display text-slate-400 font-semibold uppercase tracking-wider">
-                78 CIRCUITS DATABASE
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black font-display tracking-tight f1-text-gradient">
-              CIRCUIT CORNER GALLERY
+            <span className="block font-telemetry text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+              Explore
+            </span>
+            <h1 className="font-display text-[28px] sm:text-[34px] font-bold text-white leading-tight uppercase">
+              Explore Formula 1
             </h1>
-            <p className="text-xs font-sans text-slate-400 mt-0.5 max-w-xl leading-relaxed">
-              Apex photography, telemetry deceleration profiles &amp; racing dynamics across all 78 F1 circuits.
+            <p className="font-body text-xs sm:text-sm text-[#94A3B8] mt-1">
+              Circuit Intelligence 3D, all 386 corner entries, driver &amp; constructor profiles, F1 history, and comparisons.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-telemetry text-[11px] font-bold tabular-nums">
+            <span className="px-2.5 py-1 rounded-[4px] bg-[#0C1017] border border-[#2E3746] text-white">24 CIRCUITS</span>
+            <span className="px-2.5 py-1 rounded-[4px] bg-[#0C1017] border border-[#00F0FF]/50 text-[#00F0FF]">386 CORNERS</span>
+            <span className="px-2.5 py-1 rounded-[4px] bg-[#0C1017] border border-[#2E3746] text-[#94A3B8]">1950–2026</span>
+          </div>
+        </div>
+
+        {/* Sub-Navigation Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-1.5">
+          <a href="#corner-gallery-section" className="px-3 py-1.5 rounded-[4px] bg-[#FF1801] text-[#05070A] font-label text-xs font-semibold">
+            Overview
+          </a>
+          <a href="#corner-gallery-section" onClick={() => handleEraChange('calendar')} className="px-3 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white hover:bg-[#141923] font-label text-xs font-semibold transition-colors">
+            Circuits (24)
+          </a>
+          <a href="#circuit-3d-spotlight" className="px-3 py-1.5 rounded-[4px] text-[#00F0FF] hover:bg-[#141923] font-label text-xs font-semibold transition-colors">
+            Circuit 3D
+          </a>
+          <a href="#corner-gallery-section" className="px-3 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white hover:bg-[#141923] font-label text-xs font-semibold transition-colors">
+            Corners (386)
+          </a>
+          <a href="/drivers" className="px-3 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white hover:bg-[#141923] font-label text-xs font-semibold transition-colors">
+            Drivers
+          </a>
+          <a href="/standings" className="px-3 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white hover:bg-[#141923] font-label text-xs font-semibold transition-colors">
+            Constructors
+          </a>
+          <a href="/schedule" className="px-3 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white hover:bg-[#141923] font-label text-xs font-semibold transition-colors">
+            History
+          </a>
+          <a href="/compare" className="px-3 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white hover:bg-[#141923] font-label text-xs font-semibold transition-colors">
+            Compare
+          </a>
+        </div>
+      </section>
+
+      {/* SIGNATURE CIRCUIT INTELLIGENCE 3D SPOTLIGHT */}
+      <section id="circuit-3d-spotlight" className="bg-[#0C1017] border border-[#2E3746] rounded-[6px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="lg:col-span-5 p-6 sm:p-7 flex flex-col justify-between gap-5">
+          <div className="space-y-3">
+            <span className="inline-block font-telemetry text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#00F0FF] text-[#05070A]">
+              Signature Feature · Three.js
+            </span>
+            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight uppercase">
+              Circuit Intelligence 3D
+            </h2>
+            <p className="font-body text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+              Explore Formula 1 circuit topology, interactive vector corner maps, speed zones, braking intensity, and all 386 corner entries across modern and historic venues.
             </p>
           </div>
 
-          {/* Era Filter Segmented Tabs */}
-          <div className="flex items-center bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-xs font-display self-start lg:self-center max-w-full overflow-x-auto scrollbar-none shadow-inner select-none">
-            <button
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+              <span className="block font-label text-[9px] uppercase text-[#94A3B8]">Active</span>
+              <span className="font-telemetry text-xs font-bold text-white truncate block">{selectedCircuitMeta?.name || selectedCircuitId}</span>
+            </div>
+            <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+              <span className="block font-label text-[9px] uppercase text-[#94A3B8]">Venues</span>
+              <span className="font-telemetry text-xs font-bold text-[#FFB800] tabular-nums">
+                <RollingCounter value={SUPPORTED_CIRCUITS.length} suffix=" TRACKS" />
+              </span>
+            </div>
+            <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+              <span className="block font-label text-[9px] uppercase text-[#94A3B8]">Corners</span>
+              <span className="font-telemetry text-xs font-bold text-[#00F0FF] tabular-nums">
+                <RollingCounter value={totalTurnsForCurrent} suffix=" MARKED" />
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <MagneticLink
+              href="#corner-gallery-section"
+              className="inline-flex items-center gap-2 bg-[#00F0FF] text-[#05070A] font-label text-xs font-semibold px-4 py-2.5 rounded-[6px] hover:opacity-90 transition-opacity"
+            >
+              <span>Inspect Active Track</span>
+            </MagneticLink>
+            <MagneticButton
               type="button"
-              onClick={() => handleEraChange('all')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                eraFilter === 'all'
-                  ? 'f1-badge-red text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+              strength={0.2}
+              maxOffset={5}
+              onClick={() => {
+                const label = selectedCircuitMeta?.name || selectedCircuitId;
+                const wasSaved = isCircuitSaved;
+                toggleSavedItem({
+                  id: `circuit_${selectedCircuitId}`,
+                  type: 'circuit',
+                  title: label,
+                  subtitle: `${totalTurnsForCurrent} Corners`,
+                  href: `/gallery?circuit=${selectedCircuitId}`,
+                  image: '/images/stitch/hero-spa.png',
+                });
+                recordActivity('CIRCUIT', `Saved ${label}`, `/gallery?circuit=${selectedCircuitId}`);
+                showToast({
+                  tone: wasSaved ? 'info' : 'success',
+                  title: wasSaved ? 'Circuit Removed' : 'Circuit Saved',
+                  message: label,
+                });
+              }}
+              className={`inline-flex items-center gap-2 border font-label text-xs font-semibold px-4 py-2.5 rounded-[6px] transition-colors cursor-pointer ${
+                isCircuitSaved
+                  ? 'bg-[#141923] border-[#00FF9C] text-[#00FF9C]'
+                  : 'bg-[#141923] border-[#2E3746] hover:border-[#00F0FF] text-white'
               }`}
             >
-              ALL (<span className="font-telemetry">{SUPPORTED_CIRCUITS.length}</span>)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleEraChange('calendar')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                eraFilter === 'calendar'
-                  ? 'f1-badge-red text-white'
-                  : 'text-slate-400 hover:text-red-300'
-              }`}
-            >
-              2026 CALENDAR (<span className="font-telemetry">{calendarCount}</span>)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleEraChange('historic')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                eraFilter === 'historic'
-                  ? 'f1-badge-gold text-amber-300'
-                  : 'text-slate-400 hover:text-amber-300'
-              }`}
-            >
-              HISTORIC &amp; RETRO (<span className="font-telemetry">{historicCount}</span>)
-            </button>
+              <span>{isCircuitSaved ? 'Saved Circuit' : 'Save Circuit'}</span>
+            </MagneticButton>
+          </div>
+        </div>
+
+        <ParallaxMedia
+          src="/images/stitch/hero-spa.png"
+          alt="Circuit de Spa-Francorchamps corner preview"
+          className="lg:col-span-7 min-h-[240px] bg-[#141923]"
+          imgClassName="absolute! inset-0! w-full! h-full! object-cover"
+          maxShiftPx={7}
+        >
+          <div className="absolute inset-0 bg-gradient-to-t from-[#05070A]/80 via-transparent to-transparent pointer-events-none" aria-hidden="true" />
+          <div className="absolute bottom-3 right-3 px-3 py-1.5 rounded-[4px] bg-[#05070A]/90 border border-[#2E3746] font-telemetry text-[10px] font-bold uppercase text-white">
+            <span className="text-[#00F0FF]">386 CORNERS PRESERVED</span> · INTERACTIVE TOPOLOGY
+          </div>
+        </ParallaxMedia>
+      </section>
+
+      {/* 6-CARD EXPLORE DIRECTORY (Matches Stitch explore_desktop) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[
+          { tag: '24 OFFICIAL TRACKS', tagColor: 'text-[#00F0FF]', title: 'Circuit Explorer', desc: 'Browse every Formula 1 circuit with corner specs, map topology, and era views.', img: '/images/stitch/silverstone-circuit.png', href: '#corner-gallery-section' },
+          { tag: '386 ENTRIES PRESERVED', tagColor: 'text-[#00FF9C]', title: 'Corner Gallery', desc: 'Complete 386-corner archive with speed profiles, gear selection & braking telemetry.', img: '/images/stitch/monza-circuit.png', href: '#corner-gallery-section' },
+          { tag: 'CURRENT GRID & LEGENDS', tagColor: 'text-[#FFB800]', title: 'Driver Explorer', desc: 'Individual driver profiles separating season performance from career records.', img: '/images/stitch/driver-piastri.png', href: '/drivers' },
+          { tag: 'TEAM HERITAGE', tagColor: 'text-[#FF1801]', title: 'Constructor Explorer', desc: 'Championship classifications, team standings, and constructor histories.', img: '/images/stitch/constructor-garage.png', href: '/standings' },
+          { tag: '1950–2026 ARCHIVE', tagColor: 'text-[#C840FF]', title: 'F1 History & Records', desc: 'Historic seasons, Grands Prix, milestones, and verified race calendars.', img: '/images/stitch/history-night.png', href: '/schedule' },
+          { tag: 'SIDE-BY-SIDE REFERENCE', tagColor: 'text-[#00F0FF]', title: 'Compare & Discover', desc: 'Compare two drivers head-to-head across circuits, seasons, and teammates.', img: '/images/stitch/pitwall-crew.png', href: '/compare' },
+        ].map((card, idx) => (
+          <InteractiveCard
+            key={card.title}
+            tilt
+            spotlight
+            maxTiltDeg={3}
+            style={{ '--pk-stagger-idx': idx } as React.CSSProperties}
+            className="pk-stagger bg-[#0C1017] border border-[#2E3746] hover:border-[#00F0FF] rounded-[6px] flex flex-col transition-colors group"
+          >
+            <a href={card.href} className="relative z-10 flex flex-col flex-1">
+              <div className="h-36 bg-[#141923] overflow-hidden">
+                <img src={card.img} alt={card.title} className="w-full h-full object-cover object-top group-hover:scale-[1.04] transition-transform duration-500" />
+              </div>
+              <div className="p-4 space-y-1">
+                <span className={`block font-telemetry text-[10px] font-bold uppercase tracking-wider ${card.tagColor}`}>
+                  {card.tag}
+                </span>
+                <h3 className="font-display text-base font-bold text-white group-hover:text-[#00F0FF] transition-colors">
+                  {card.title}
+                </h3>
+                <p className="font-body text-xs text-[#94A3B8] leading-relaxed">
+                  {card.desc}
+                </p>
+              </div>
+            </a>
+          </InteractiveCard>
+        ))}
+      </section>
+
+      {/* EXISTING INTERACTIVE 78-CIRCUIT / 386-CORNER RECONNAISSANCE WORKSPACE (100% PRESERVED) */}
+      <section id="corner-gallery-section" className="bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 sm:p-5 space-y-3">
+        {/* Top Bar: Title, Era Segmented Switcher */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3.5 border-b border-[#2E3746]">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[11px] font-telemetry tracking-widest text-[#FF1801] font-bold uppercase">
+                F1 Corner Reconnaissance
+              </span>
+              <span className="text-[#94A3B8] font-sans text-xs">•</span>
+              <span className="text-[11px] font-telemetry text-[#94A3B8] font-semibold uppercase tracking-wider">
+                {SUPPORTED_CIRCUITS.length} Circuits Database · 386 Core Corners
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-white uppercase">
+              Circuit Corner Gallery
+            </h2>
+            <p className="text-xs font-body text-[#94A3B8] mt-0.5 max-w-xl leading-relaxed">
+              Apex photography, telemetry deceleration profiles &amp; racing dynamics across all {SUPPORTED_CIRCUITS.length} F1 circuits.
+            </p>
+          </div>
+
+          {/* Era Filter Segmented Tabs (Tap Pill Glide) */}
+          <div className="self-start lg:self-center max-w-full overflow-x-auto scrollbar-none select-none">
+            <GlideSegmented
+              ariaLabel="Circuit era filter"
+              value={eraFilter}
+              onChange={handleEraChange}
+              options={[
+                { id: 'all', label: `ALL (${SUPPORTED_CIRCUITS.length})` },
+                { id: 'calendar', label: `2026 CALENDAR (${calendarCount})` },
+                { id: 'historic', label: `HISTORIC & RETRO (${historicCount})` },
+              ]}
+            />
           </div>
         </div>
 
         {/* Bottom Row: Active Circuit Metadata & Quick Switcher Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Active Circuit Info */}
-          <div className="space-y-2">
+          <div key={selectedCircuitId} className="space-y-2 pk-stagger" style={{ '--pk-stagger-idx': 0 } as React.CSSProperties}>
             <div className="flex items-center gap-2.5">
               <span className="w-1.5 h-6 bg-[#E10600] rounded-full inline-block shadow-[0_0_10px_rgba(225,6,0,0.6)]"></span>
               <h2 className="text-xl sm:text-2xl font-black font-display tracking-tight text-white uppercase">
@@ -466,11 +660,11 @@ function GalleryContent() {
               </span>
 
               <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-300 font-semibold">
-                🏁 <span className="font-telemetry font-bold text-[#00F5D4]">{totalTurnsForCurrent}</span> Verified Corners
+                🏁 <RollingCounter value={totalTurnsForCurrent} className="font-telemetry font-bold text-[#00F5D4]" /> Verified Corners
               </span>
 
               <span className="px-2 py-1 text-slate-400 font-display text-xs">
-                Track <span className="font-telemetry font-black text-[#E10600]">{currentCircuitIndex + 1}</span> of <span className="font-telemetry text-slate-200">{filteredCircuits.length}</span>
+                Track <RollingCounter value={currentCircuitIndex + 1} className="font-telemetry font-black text-[#E10600]" /> of <RollingCounter value={filteredCircuits.length} className="font-telemetry text-slate-200" />
               </span>
             </div>
           </div>
@@ -480,38 +674,95 @@ function GalleryContent() {
             <button
               type="button"
               onClick={handlePrevCircuit}
-              className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-red-500/50 text-slate-300 hover:text-white font-display text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer shadow-sm hover:shadow-[0_0_12px_rgba(225,6,0,0.2)] shrink-0"
+              className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-red-500/50 text-slate-300 hover:text-white font-display text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-sm hover:shadow-[0_0_12px_rgba(225,6,0,0.2)] shrink-0 pk-press-squash"
               title="Previous Circuit (Keyboard: [)"
             >
               <span className="text-sm font-bold text-red-400">‹</span>
               <span className="hidden sm:inline">PREV</span>
             </button>
 
-            {/* Direct Circuit Selector Select */}
-            <div className="relative flex-1 sm:flex-initial sm:min-w-[280px]">
-              <select
-                value={selectedCircuitId}
-                onChange={(e) => changeCircuit(e.target.value)}
-                className="w-full h-10 bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-[#E10600]/60 focus:border-[#E10600] rounded-xl pl-3 pr-8 text-xs font-display font-bold text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#E10600]/40 transition-all appearance-none cursor-pointer truncate shadow-inner"
+            {/* Origin-Aware Circuit Selector Menu */}
+            <div ref={circuitMenuRef} className="relative flex-1 sm:flex-initial sm:min-w-[290px]">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={circuitMenuOpen}
+                onClick={() => setCircuitMenuOpen((prev) => !prev)}
+                className="w-full h-10 bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-[#E10600]/60 focus:border-[#E10600] rounded-xl pl-3 pr-3 text-xs font-display font-bold text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#E10600]/40 transition-all cursor-pointer shadow-inner flex items-center justify-between gap-2 pk-press-squash"
               >
-                {selectableCircuits.map((circuit) => {
-                  const turnCount = TOTAL_TURNS_BY_CIRCUIT[circuit.id] || getCircuitTotalCorners(circuit.id);
-                  return (
-                    <option key={circuit.id} value={circuit.id} className="bg-slate-950 text-slate-100 py-1 font-sans">
-                      {circuit.flag} {circuit.name} ({turnCount ? `${turnCount}T · ` : ''}{circuit.country})
-                    </option>
-                  );
-                })}
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[#E10600] text-xs font-bold">
-                ▾
-              </div>
+                <span className="truncate">
+                  {selectedCircuitMeta?.flag} {selectedCircuitMeta?.name || selectedCircuitId}
+                </span>
+                <span
+                  className={`text-[#E10600] text-xs font-bold transition-transform duration-300 shrink-0 ${
+                    circuitMenuOpen ? 'rotate-180' : ''
+                  }`}
+                >
+                  ▾
+                </span>
+              </button>
+
+              <OriginMenu
+                open={circuitMenuOpen}
+                origin="top right"
+                align="right"
+                onClose={() => setCircuitMenuOpen(false)}
+                className="w-[320px] sm:w-[360px] bg-[#0C1017] border border-[#2E3746] rounded-xl shadow-2xl overflow-hidden"
+              >
+                <div className="p-2.5 border-b border-[#2E3746] bg-[#05070A]/80">
+                  <input
+                    type="text"
+                    value={circuitSearch}
+                    onChange={(e) => setCircuitSearch(e.target.value)}
+                    placeholder={`Filter ${selectableCircuits.length} circuits…`}
+                    aria-label="Filter circuits"
+                    autoFocus
+                    className="w-full bg-[#141923] border border-[#2E3746] focus:border-[#00F0FF] rounded-lg px-3 py-1.5 text-xs font-body text-white placeholder-[#94A3B8] focus:outline-none"
+                  />
+                </div>
+                <div className="max-h-72 overflow-y-auto py-1 divide-y divide-[#2E3746]/40">
+                  {menuCircuits.length === 0 ? (
+                    <div className="px-3 py-5 text-center text-xs font-body text-[#94A3B8]">
+                      No circuits match &ldquo;{circuitSearch}&rdquo;.
+                    </div>
+                  ) : (
+                    menuCircuits.map((circuit) => {
+                      const turnCount = TOTAL_TURNS_BY_CIRCUIT[circuit.id] || getCircuitTotalCorners(circuit.id);
+                      const isActive = circuit.id === selectedCircuitId;
+                      return (
+                        <button
+                          key={circuit.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            changeCircuit(circuit.id);
+                            setCircuitMenuOpen(false);
+                            setCircuitSearch('');
+                          }}
+                          className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[#FF1801]/15 text-white border-l-2 border-[#FF1801]'
+                              : 'text-[#94A3B8] hover:bg-[#141923] hover:text-white'
+                          }`}
+                        >
+                          <span className="truncate font-display font-bold">
+                            {circuit.flag} {circuit.name}
+                          </span>
+                          <span className="font-telemetry text-[10px] shrink-0 text-[#00F0FF]">
+                            {turnCount ? `${turnCount}T · ` : ''}{circuit.country}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </OriginMenu>
             </div>
 
             <button
               type="button"
               onClick={handleNextCircuit}
-              className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-red-500/50 text-slate-300 hover:text-white font-display text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer shadow-sm hover:shadow-[0_0_12px_rgba(225,6,0,0.2)] shrink-0"
+              className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-red-500/50 text-slate-300 hover:text-white font-display text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-sm hover:shadow-[0_0_12px_rgba(225,6,0,0.2)] shrink-0 pk-press-squash"
               title="Next Circuit (Keyboard: ])"
             >
               <span className="hidden sm:inline">NEXT</span>
@@ -561,7 +812,9 @@ function GalleryContent() {
                   className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-display font-black text-xs uppercase tracking-wider select-none shrink-0"
                 >
                   <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse shadow-[0_0_8px_#FFFFFF]"></span>
-                  <span style={{ color: '#FFFFFF', fontWeight: 900 }}>{mediaToDisplay.length} CORNER SECTORS</span>
+                  <span style={{ color: '#FFFFFF', fontWeight: 900 }}>
+                    <RollingCounter value={mediaToDisplay.length} suffix=" CORNER SECTORS" />
+                  </span>
                 </span>
                 <span 
                   style={{ color: '#F8FAFC' }}
@@ -619,10 +872,14 @@ function GalleryContent() {
                   const turnLabel = turnMatch ? `TURN ${turnMatch[1]}` : `TURN ${idx + 1}`;
 
                   return (
-                    <div
-                      key={item.id}
+                    <InteractiveCard
+                      key={`${selectedCircuitId}_${item.id}`}
+                      tilt
+                      spotlight
+                      maxTiltDeg={3}
+                      style={{ '--pk-stagger-idx': Math.min(idx, 10) } as React.CSSProperties}
                       onClick={() => onCardClick(item)}
-                      className="min-w-[270px] sm:min-w-[300px] md:min-w-[320px] max-w-[340px] flex-shrink-0 snap-start group relative bg-slate-900/70 border border-slate-800/80 hover:border-red-500/60 rounded-2xl overflow-hidden shadow-lg transition-all duration-300 hover:shadow-2xl hover:shadow-red-900/10 hover:-translate-y-1 cursor-pointer select-none backdrop-blur-xl"
+                      className="pk-stagger pk-card-hover min-w-[270px] sm:min-w-[300px] md:min-w-[320px] max-w-[340px] flex-shrink-0 snap-start group bg-slate-900/70 border border-slate-800/80 hover:border-red-500/60 rounded-2xl shadow-lg cursor-pointer select-none backdrop-blur-xl"
                     >
                       {/* Image Thumbnail */}
                       <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-slate-950 pointer-events-none select-none">
@@ -661,7 +918,7 @@ function GalleryContent() {
                       </div>
 
                       {/* Content Details */}
-                      <div className="p-4 space-y-2 pointer-events-none">
+                      <div className="relative z-10 p-4 space-y-2 pointer-events-none">
                         <h3 className="text-sm font-bold font-display text-white group-hover:text-red-400 transition-colors line-clamp-1">
                           {item.title}
                         </h3>
@@ -675,7 +932,7 @@ function GalleryContent() {
                           <span className="transition-transform duration-200 group-hover:translate-x-1 text-sm leading-none">→</span>
                         </div>
                       </div>
-                    </div>
+                    </InteractiveCard>
                   );
                 })}
               </div>
@@ -688,36 +945,37 @@ function GalleryContent() {
       {selectedMedia && isMounted && createPortal(
         <div 
           onClick={handleBackdropClick}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/90 backdrop-blur-xl animate-in fade-in duration-150"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/90 backdrop-blur-xl pk-modal-backdrop"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-4xl max-w-[calc(100vw-1.25rem)] my-auto bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3.5 sm:space-y-5 p-3.5 sm:p-6 max-h-[94vh] sm:max-h-[90vh] overflow-y-auto"
+            className="relative w-full max-w-4xl max-w-[calc(100vw-1.25rem)] my-auto bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3.5 sm:space-y-5 p-3.5 sm:p-6 max-h-[94vh] sm:max-h-[90vh] overflow-y-auto pk-modal-panel"
           >
             {/* Close Button */}
             <button
               onClick={handleCloseModal}
-              className="absolute top-3.5 right-3.5 z-20 w-8 h-8 rounded-full bg-slate-950 border border-slate-700 text-slate-400 hover:text-white font-mono flex items-center justify-center transition cursor-pointer select-none active:scale-95 shadow-md"
+              className="absolute top-3.5 right-3.5 z-20 w-8 h-8 rounded-full bg-slate-950 border border-slate-700 text-slate-400 hover:text-white font-mono flex items-center justify-center transition cursor-pointer select-none pk-press-squash shadow-md"
               title="Close Reconnaissance Information"
             >
               ✕
             </button>
 
-            {/* Corner Photo Preview */}
-            <div className="relative h-56 sm:h-96 w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800 group/photo">
-              <img
-                key={selectedMedia.id}
-                src={getCornerVisualSrc(selectedMedia, selectedCircuitId, undefined, activeCornerDetails)}
-                alt={selectedMedia.title}
-                className="w-full h-full object-cover transition-opacity duration-300"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  const fallback = generateCornerTelemetryBlueprintSvg(selectedMedia, selectedCircuitId, currentCornerIndex + 1, activeCornerDetails);
-                  if (target.src !== fallback) {
-                    target.src = fallback;
-                  }
-                }}
-              />
+            {/* Corner Photo Preview with Subtle Parallax */}
+            <ParallaxMedia
+              key={selectedMedia.id}
+              src={getCornerVisualSrc(selectedMedia, selectedCircuitId, undefined, activeCornerDetails)}
+              alt={selectedMedia.title}
+              maxShiftPx={6}
+              onError={(e) => {
+                const target = e.target as HTMLImageElement;
+                const fallback = generateCornerTelemetryBlueprintSvg(selectedMedia, selectedCircuitId, currentCornerIndex + 1, activeCornerDetails);
+                if (target.src !== fallback) {
+                  target.src = fallback;
+                }
+              }}
+              className="h-56 sm:h-96 w-full rounded-xl bg-slate-950 border border-slate-800 group/photo"
+              imgClassName="absolute! inset-0! w-full! h-full! object-cover transition-opacity duration-300"
+            >
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-90 pointer-events-none"></div>
 
               {/* Floating Semi-Transparent Prev / Next Photo Overlay Arrows */}
@@ -809,7 +1067,7 @@ function GalleryContent() {
                   {selectedMedia.license}
                 </span>
               </div>
-            </div>
+            </ParallaxMedia>
 
             {/* Blended Semi-Transparent Track Corner Selector Bar */}
             {mediaToDisplay.length > 1 && (
@@ -929,6 +1187,7 @@ function GalleryContent() {
             )}
 
             {/* Corner Information Header */}
+            <div key={`info_${selectedMedia.id}`} className="space-y-4 sm:space-y-5 pk-stagger" style={{ '--pk-stagger-idx': 0 } as React.CSSProperties}>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-xs font-display font-black uppercase">
@@ -1080,6 +1339,7 @@ function GalleryContent() {
                 </p>
               )}
             </div>
+            </div>
           </div>
         </div>,
         document.body
@@ -1106,12 +1366,14 @@ function GalleryContent() {
           </span>
         </div>
         <main className="w-full">
-          <CircuitMap 
-            key={selectedCircuitId}
-            circuitId={selectedCircuitId}
-            showStats={true}
-            onCornerSelect={handleCornerSelectOnMap}
-          />
+          <ChartDrawReveal revisionKey={selectedCircuitId}>
+            <CircuitMap 
+              key={selectedCircuitId}
+              circuitId={selectedCircuitId}
+              showStats={true}
+              onCornerSelect={handleCornerSelectOnMap}
+            />
+          </ChartDrawReveal>
         </main>
       </section>
     </div>

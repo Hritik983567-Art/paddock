@@ -2,6 +2,7 @@
 
 import { getDriverMediaProfile } from "../../lib/driverMediaService";
 import { getTeamColor } from "../../utils/api";
+import { InteractiveCard, ProgressRing, RollingCounter } from "../../components/ui/Motion";
 
 interface PredictedWinnerProps {
   winner: {
@@ -32,9 +33,10 @@ export default function PredictedWinnerBanner({
     );
 
   return (
-    <section
+    <InteractiveCard
+      spotlight
       aria-label="Predicted Grand Prix Winner"
-      className="stitch-card-machined relative z-10 overflow-hidden rounded-2xl p-5 sm:p-7 mb-8 shadow-2xl"
+      className="stitch-card-machined pk-card-hover relative z-10 overflow-hidden rounded-2xl p-5 sm:p-7 mb-8 shadow-2xl"
     >
       {/* Background Accent Glow */}
       <div
@@ -131,11 +133,19 @@ export default function PredictedWinnerBanner({
 
         {/* Right: Win Probability Gauge & Forecast Disclaimer */}
         <div className="flex flex-col items-center md:items-end w-full md:w-auto text-center md:text-right border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-8">
-          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-0.5">
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-2">
             Win Probability Forecast
           </span>
 
-          <div className="flex items-baseline gap-1">
+          <div className="flex items-center gap-4">
+            <ProgressRing
+              value={winner.winProbabilityPct}
+              max={100}
+              size={64}
+              strokeWidth={5}
+              color="#00F0FF"
+              label={`${winner.winProbabilityPct.toFixed(0)}%`}
+            />
             <span
               className="text-4xl sm:text-5xl font-black font-mono tracking-tight"
               style={{
@@ -143,13 +153,13 @@ export default function PredictedWinnerBanner({
                 textShadow: "0 0 20px rgba(0, 240, 255, 0.4)",
               }}
             >
-              {winner.winProbabilityPct.toFixed(1)}%
+              <RollingCounter value={winner.winProbabilityPct} decimals={1} suffix="%" />
             </span>
           </div>
 
-          <div className="w-full sm:w-48 bg-[#05070A] h-2.5 rounded-full overflow-hidden mt-2 mb-2 border border-white/10 shadow-inner">
+          <div className="w-full sm:w-48 bg-[#05070A] h-2.5 rounded-full overflow-hidden mt-3 mb-2 border border-white/10 shadow-inner">
             <div
-              className="h-full rounded-full transition-all duration-700 ease-out"
+              className="h-full rounded-full pk-progress-bar"
               style={{
                 width: `${Math.min(100, Math.max(5, winner.winProbabilityPct))}%`,
                 background: `linear-gradient(90deg, #00FF9C, ${teamColor || "#00F0FF"})`,
@@ -169,6 +179,6 @@ export default function PredictedWinnerBanner({
           </p>
         </div>
       </div>
-    </section>
+    </InteractiveCard>
   );
 }

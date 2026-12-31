@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getJSON, API_BASE } from '../utils/api';
 import CircuitMap from '../components/CircuitMap';
@@ -13,6 +14,7 @@ import { LivePitWallMonitor } from '../components/live/LivePitWallMonitor';
 import { LiveLapSectorMonitor } from '../components/live/LiveLapSectorMonitor';
 import { LiveCarTelemetry } from '../components/live/LiveCarTelemetry';
 import { LiveEventTimeline } from '../components/live/LiveEventTimeline';
+import { ChartDrawReveal } from '../components/ui/Motion';
 
 export interface SectorData {
   value: string;
@@ -397,38 +399,95 @@ export default function LiveTelemetryPage() {
   const isLiveTransmittingRef = useRef(false);
   const consecutiveEmptyPollsRef = useRef(0);
 
-  // Phase 4 Live Race Intelligence Suite
-  const { session: liveSessionState, mode: telemetryMode, setMode: setTelemetryMode } = useLiveTelemetry('DEMO');
+  // Phase 4 Live Race Intelligence Suite — NEVER default to DEMO data
+  const { session: liveSessionState, mode: telemetryMode, setMode: setTelemetryMode } = useLiveTelemetry('LIVE');
   const [activeLiveTab, setActiveLiveTab] = useState<string>('multiview');
   const [selectedLiveDriverNumber, setSelectedLiveDriverNumber] = useState<string>('1');
+  const liveModuleRef = useRef<HTMLDivElement | null>(null);
 
-  const activeDriversList: TelemetryLiveDriver[] = (telemetryMode === 'LIVE' && drivers.length > 0)
-    ? drivers.map(d => ({
-        driverId: d.driverId || d.number,
-        code: d.code,
-        name: d.name,
-        number: d.number,
-        teamId: d.teamId,
-        teamName: d.teamName,
-        position: d.position,
-        gapToLeader: d.gapToLeader ?? 'LEADER',
-        intervalToAhead: d.intervalToAhead ?? '—',
-        positionChange: 0,
-        lastLapTime: d.lastLapTime ?? '—',
-        bestLapTime: d.bestLapTime ?? '—',
-        isFastestLap: d.isFastestLap,
-        isFastestSector: d.isFastestSector,
-        sector1: d.sector1 ? { value: d.sector1.value, isPersonalFastest: d.sector1.isPersonalFastest, isOverallFastest: d.sector1.isOverallFastest } : undefined,
-        sector2: d.sector2 ? { value: d.sector2.value, isPersonalFastest: d.sector2.isPersonalFastest, isOverallFastest: d.sector2.isOverallFastest } : undefined,
-        sector3: d.sector3 ? { value: d.sector3.value, isPersonalFastest: d.sector3.isPersonalFastest, isOverallFastest: d.sector3.isOverallFastest } : undefined,
-        speedTrap: d.speedTrap,
-        tyre: d.tyre || 'M',
-        tyreAge: d.tyreAge || 0,
-        status: (d.status as any) || 'RACING',
-        pitStops: d.pitStops || 0,
-        telemetry: { speed: d.speedTrap || 300, throttle: 100, brake: 0, gear: 8, rpm: 11800, drs: 0 }
-      }))
-    : liveSessionState.drivers;
+  const scrollToLiveModule = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        liveModuleRef.current?.scrollIntoView({
+          behavior: prefersReduced ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      });
+    });
+  }, []);
+
+  const handleLiveTabChange = useCallback(
+    (nextTab: string) => {
+      const validTabs = new Set(['multiview', 'timing', 'strategy', 'telemetry', 'pitwall', 'timeline']);
+      const targetTab = validTabs.has(nextTab) ? nextTab : 'multiview';
+      setActiveLiveTab(targetTab);
+
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (targetTab === 'multiview') {
+          url.searchParams.delete('tab');
+        } else {
+          url.searchParams.set('tab', targetTab);
+        }
+        url.hash = targetTab === 'multiview' ? '' : `live-module-${targetTab}`;
+        window.history.pushState({ liveTab: targetTab }, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+
+      scrollToLiveModule();
+    },
+    [scrollToLiveModule]
+  );
+
+  // Sync sub-tab with URL query (?tab=) on initial mount and browser back/forward
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const validTabs = new Set(['multiview', 'timing', 'strategy', 'telemetry', 'pitwall', 'timeline']);
+    const applyFromUrl = (shouldScroll: boolean) => {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab') || '';
+      const resolved = validTabs.has(tabParam) ? tabParam : 'multiview';
+      setActiveLiveTab(resolved);
+      if (shouldScroll && resolved !== 'multiview') {
+        scrollToLiveModule();
+      }
+    };
+
+    applyFromUrl(true);
+    const onPopState = () => applyFromUrl(true);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [scrollToLiveModule]);
+
+  const activeDriversList: TelemetryLiveDriver[] =
+    telemetryMode === 'LIVE' && drivers.length > 0
+      ? drivers.map(d => ({
+          driverId: d.driverId || d.number,
+          code: d.code,
+          name: d.name,
+          number: d.number,
+          teamId: d.teamId,
+          teamName: d.teamName,
+          position: d.position,
+          gapToLeader: d.gapToLeader ?? '—',
+          intervalToAhead: d.intervalToAhead ?? '—',
+          positionChange: 0,
+          lastLapTime: d.lastLapTime ?? '—',
+          bestLapTime: d.bestLapTime ?? '—',
+          isFastestLap: d.isFastestLap,
+          isFastestSector: d.isFastestSector,
+          sector1: d.sector1 ? { value: d.sector1.value, isPersonalFastest: d.sector1.isPersonalFastest, isOverallFastest: d.sector1.isOverallFastest } : undefined,
+          sector2: d.sector2 ? { value: d.sector2.value, isPersonalFastest: d.sector2.isPersonalFastest, isOverallFastest: d.sector2.isOverallFastest } : undefined,
+          sector3: d.sector3 ? { value: d.sector3.value, isPersonalFastest: d.sector3.isPersonalFastest, isOverallFastest: d.sector3.isOverallFastest } : undefined,
+          speedTrap: d.speedTrap,
+          tyre: d.tyre ?? null,
+          tyreAge: d.tyreAge ?? null,
+          status: (d.status as any) || 'RACING',
+          pitStops: d.pitStops ?? null,
+          telemetry: null
+        }))
+      : [];
 
   useEffect(() => {
     isLiveTransmittingRef.current = isLiveTransmitting;
@@ -450,33 +509,38 @@ export default function LiveTelemetryPage() {
     }
   }, [logs]);
 
-  // Fetch current calendar races on mount (authoritative 2026 calendar with Qualifying/Sprint sessions)
+  // Fetch current calendar races on mount (authoritative 2027 calendar with 2026 fallback)
   useEffect(() => {
     async function loadCalendar() {
       try {
         let list: any[] = [];
-        try {
-          // 1. Authoritative 2026 season championship calendar
-          const localRes = await fetch('/data/circuits/2026/calendar.json');
-          if (localRes.ok) {
-            const localData = await localRes.json();
-            list = (localData.races || []).map((r: any) => ({
-              round: r.round,
-              raceName: r.raceName,
-              date: r.date,
-              time: r.time,
-              Qualifying: r.Qualifying,
-              Sprint: r.Sprint,
-              SprintQualifying: r.SprintQualifying || r.SprintShootout,
-              Circuit: {
-                circuitId: r.circuitId,
-                circuitName: r.circuitName,
-                Location: { locality: r.locality || '', country: r.country || '' }
+        for (const yr of ['2027', '2026']) {
+          try {
+            const localRes = await fetch(`/data/circuits/${yr}/calendar.json`);
+            if (localRes.ok) {
+              const localData = await localRes.json();
+              const parsed = (localData.races || []).map((r: any) => ({
+                round: r.round,
+                raceName: r.raceName,
+                date: r.date,
+                time: r.time,
+                Qualifying: r.Qualifying,
+                Sprint: r.Sprint,
+                SprintQualifying: r.SprintQualifying || r.SprintShootout,
+                Circuit: {
+                  circuitId: r.circuitId,
+                  circuitName: r.circuitName,
+                  Location: { locality: r.locality || '', country: r.country || '' }
+                }
+              }));
+              if (parsed.length > 0) {
+                list = parsed;
+                break;
               }
-            }));
+            }
+          } catch {
+            // try next local year or live API below
           }
-        } catch {
-          // fallback to live API below
         }
 
         if (list.length === 0) {
@@ -1088,61 +1152,63 @@ export default function LiveTelemetryPage() {
   }, []);
 
   return (
-    <section className="view w-full max-w-[1440px] mx-auto overflow-hidden box-border px-2 sm:px-4" id="view-live">
-      <div className="panel w-full max-w-full overflow-hidden">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          <div className="mb-2">
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="flex items-center gap-1">
-                <span className="text-[#E10600] font-black tracking-tighter text-xs select-none">///</span>
-                <span className="text-[11px] font-display tracking-widest text-[#E10600] font-black uppercase">
-                  PIT-WALL TELEMETRY
-                </span>
-              </span>
-              <span className="text-slate-700 font-sans text-xs">•</span>
-              <span className="text-[11px] font-display text-slate-400 font-semibold uppercase tracking-wider">
-                OFFICIAL SESSIONS ONLY
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display tracking-tight f1-text-gradient uppercase">
-              LIVE INTELLIGENCE CONSOLE
-            </h1>
-            <p className="text-xs font-sans text-slate-400 mt-1 max-w-xl leading-relaxed">
-              Official F1 Timing Tower, Micro-Sector Speeds, FIA Race Director Log &amp; Dynamic Circuit Position Tracker.
-            </p>
+    <section className="view w-full max-w-[1440px] mx-auto overflow-hidden box-border space-y-5" id="view-live">
+      {/* Stitch LIVE & REPLAY Unified Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="block font-telemetry text-[11px] font-bold uppercase tracking-wider text-[#00F0FF]">
+            Race Monitoring &amp; Historical Analysis
+          </span>
+          <h1 className="font-display text-[28px] sm:text-[34px] font-bold uppercase tracking-tight text-white leading-tight">
+            Live &amp; Replay
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-1 gap-1">
+            <Link href="/live" className="px-4 py-1.5 rounded-[4px] bg-[#FF1801] text-[#05070A] font-label text-xs font-bold uppercase">
+              Live
+            </Link>
+            <Link href="/replay" className="px-4 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white font-label text-xs font-semibold uppercase transition-colors">
+              Replay
+            </Link>
           </div>
-          
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-mono font-semibold ${
-              isCompetitiveSessionLive
-                ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
-                : isCompetitiveDay
-                  ? 'bg-amber-950/40 border-amber-500/50 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
-                  : 'bg-slate-900 border-slate-700 text-slate-300'
-            }`}>
-              <span className={`w-2 h-2 rounded-full ${
-                isCompetitiveSessionLive 
-                  ? 'bg-emerald-400 animate-pulse' 
-                  : isCompetitiveDay
-                    ? 'bg-amber-400 animate-pulse'
-                    : 'bg-cyan-400'
-              }`}></span>
-              <span>
-                {isCompetitiveSessionLive 
-                  ? '🔴 LIVE TRANSMITTING' 
-                  : isCompetitiveDay
-                    ? `🟡 SESSION DAY: ${(todaySession?.shortName || 'ACTIVE').toUpperCase()}`
-                    : 'STANDBY (OFF-DAY)'}
-              </span>
-            </div>
+          <button
+            className="h-9 px-3 rounded-[6px] bg-[#0C1017] border border-[#2E3746] hover:border-[#00F0FF] text-xs font-label font-semibold text-white transition-colors cursor-pointer"
+            onClick={connectWebSocket}
+            title="Reconnect to pit-wall telemetry proxy"
+          >
+            Reconnect Uplink
+          </button>
+        </div>
+      </div>
 
-            <button 
-              className="btn flex items-center gap-1.5 text-xs font-mono text-slate-300 hover:text-white border border-slate-700 bg-slate-900 hover:bg-slate-800" 
-              onClick={connectWebSocket}
-              title="Reconnect to pit-wall telemetry proxy"
-            >
-              <span>🔄</span> Reconnect Uplink
-            </button>
+      <div className="bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 sm:p-5 w-full max-w-full overflow-hidden">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] border text-[11px] font-telemetry font-bold uppercase ${
+              isCompetitiveSessionLive
+                ? 'bg-[#FF1801]/15 border-[#FF1801]/60 text-[#FF1801]'
+                : isCompetitiveDay
+                  ? 'bg-[#141923] border-[#FFB800]/50 text-[#FFB800]'
+                  : 'bg-[#141923] border-[#2E3746] text-[#94A3B8]'
+            }`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${
+                isCompetitiveSessionLive
+                  ? 'bg-[#FF1801] animate-pulse'
+                  : isCompetitiveDay
+                    ? 'bg-[#FFB800] animate-pulse'
+                    : 'bg-[#00F0FF]'
+              }`} />
+              <span>
+                {isCompetitiveSessionLive
+                  ? 'LIVE TRANSMITTING'
+                  : isCompetitiveDay
+                    ? `SESSION DAY: ${(todaySession?.shortName || 'ACTIVE').toUpperCase()}`
+                    : 'NO ACTIVE SESSION · STANDBY'}
+              </span>
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
           </div>
         </div>
 
@@ -1322,51 +1388,56 @@ export default function LiveTelemetryPage() {
         </div>
 
         {!isLiveActive && !previewLiveConsole ? (
-          <div className="w-full bg-[#0b0f17]/95 border border-[#243048] rounded-xl p-6 sm:p-10 my-4 shadow-2xl relative overflow-hidden text-center backdrop-blur-xl">
-            {/* Top Atmospheric Glow & Technical Grid Texture (Stitch Telemetry Tactical) */}
-            <div 
-              className="absolute inset-0 opacity-15 pointer-events-none" 
-              style={{
-                backgroundImage: 'linear-gradient(to right, rgba(0,240,255,0.15) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,240,255,0.15) 1px, transparent 1px)',
-                backgroundSize: '32px 32px'
-              }}
-            />
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-36 bg-cyan-500/10 blur-3xl pointer-events-none rounded-full" />
-            <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400/80 to-transparent" />
-
-            <div className="relative z-10 max-w-3xl mx-auto space-y-6">
-              {/* Stitch Tactical Data Chips Bar */}
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#131a26]/90 border border-white/10 text-[11px] font-mono text-slate-200 shadow-sm">
-                  <span className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]" />
-                  <span>FIA F1 WORLD CHAMPIONSHIP™</span>
+          <div className="w-full bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-5 sm:p-6 my-4 relative overflow-hidden text-left">
+            <div className="flex flex-col gap-5">
+              {/* Stitch Standby Info Strip */}
+              <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-[4px] bg-[#0C1017] border border-[#2E3746] text-[#94A3B8] font-telemetry text-[10px] font-bold uppercase">
+                      No Active Session
+                    </span>
+                    <span className="px-2 py-0.5 rounded-[4px] bg-[#0C1017] border border-[#FFB800]/50 text-[#FFB800] font-telemetry text-[10px] font-bold uppercase">
+                      Standby
+                    </span>
+                  </div>
+                  <p className="font-body text-xs sm:text-sm text-[#94A3B8]">
+                    <strong className="text-white">No live FIA session in progress.</strong>{' '}
+                    Live timing and positional telemetry populate automatically when official SignalR frames begin streaming. Use <strong className="text-[#00F0FF]">Preview</strong> to inspect the command interface or switch to <strong className="text-white">Replay</strong> for completed races.
+                  </p>
                 </div>
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#131a26]/90 border border-cyan-500/30 text-[11px] font-mono text-cyan-300 shadow-sm">
-                  <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f0ff]" />
-                  <span>RADAR LOCKED • {currentVenueName.toUpperCase()}</span>
-                </div>
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#131a26]/90 border border-amber-500/30 text-[11px] font-mono text-amber-300 shadow-sm">
-                  <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]" />
-                  <span>TELEMETRY: STANDBY</span>
-                </div>
+                <span className="font-telemetry text-[11px] font-bold text-[#00F0FF] uppercase shrink-0 tabular-nums">
+                  {nextUpcomingSession ? `NEXT: ${nextUpcomingSession.shortName || nextUpcomingSession.name}` : currentVenueName}
+                </span>
               </div>
 
-              {/* Venue & Session Title */}
-              <div>
-                <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-cyan-400 font-bold mb-1.5">
-                  OFFICIAL COMPETITIVE TIMETABLE
+              {/* Venue Title & 4 Crisp Telemetry Spec Tiles */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#2E3746] pb-4">
+                <div>
+                  <span className="block font-telemetry text-[10px] font-bold uppercase tracking-wider text-[#00F0FF]">
+                    Official Competitive Timetable
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-bold font-display tracking-tight text-white uppercase mt-0.5">
+                    {nextUpcomingSession ? `Next: ${nextUpcomingSession.name}` : `Upcoming: ${currentVenueName}`}
+                  </h2>
                 </div>
-                <h2 className="text-2xl sm:text-4xl md:text-5xl font-black font-display tracking-tight text-white uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
-                  {nextUpcomingSession ? `NEXT: ${nextUpcomingSession.name}` : `UPCOMING: ${currentVenueName}`}
-                </h2>
-                <div className="flex flex-wrap items-center justify-center gap-2.5 font-mono text-xs text-slate-400 mt-2">
-                  <span className="text-slate-300 font-semibold">📍 {currentVenueName}{currentCountryName ? ` (${currentCountryName})` : ''}</span>
-                  <span className="text-slate-600">•</span>
-                  <span>🏁 {totalLaps} LAPS</span>
-                  <span className="text-slate-600">•</span>
-                  <span>📐 {currentTrackDef?.length_km || 4.309} KM</span>
-                  <span className="text-slate-600">•</span>
-                  <span>⚡ 15 APEX VECTORS</span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-telemetry tabular-nums">
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] px-3 py-2">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Venue</span>
+                    <span className="text-xs font-bold text-white truncate block">{currentVenueName}</span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] px-3 py-2">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Distance</span>
+                    <span className="text-xs font-bold text-white">{totalLaps} LAPS</span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] px-3 py-2">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Circuit</span>
+                    <span className="text-xs font-bold text-[#00F0FF]">{currentTrackDef?.length_km || 4.309} KM</span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] px-3 py-2">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Country</span>
+                    <span className="text-xs font-bold text-white truncate block">{currentCountryName || 'FIA'}</span>
+                  </div>
                 </div>
               </div>
 
@@ -1480,18 +1551,6 @@ export default function LiveTelemetryPage() {
               <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setPreviewLiveConsole(true);
-                    setTelemetryMode('DEMO');
-                  }}
-                  className="btn flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-xs font-mono font-black text-slate-950 rounded-lg border border-purple-400 bg-gradient-to-r from-purple-400 to-cyan-400 hover:from-purple-300 hover:to-cyan-300 active:scale-[0.98] cursor-pointer transition shadow-[0_0_18px_rgba(168,85,247,0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-300"
-                  title="Launch Live Race Intelligence Workspace in Demo Mode"
-                >
-                  <span>🚀</span>
-                  <span>LAUNCH LIVE RACE MULTIVIEW (DEMO PREVIEW)</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => setPreviewLiveConsole(true)}
                   className="btn flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-xs font-mono font-bold text-black rounded-lg border border-cyan-400 bg-cyan-400 hover:bg-cyan-300 active:scale-[0.98] cursor-pointer transition shadow-[0_0_15px_rgba(0,240,255,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                   title="Inspect track map and corner analysis in standby mode"
@@ -1519,10 +1578,10 @@ export default function LiveTelemetryPage() {
               mode={telemetryMode}
               onModeChange={setTelemetryMode}
               activeTab={activeLiveTab}
-              onTabChange={setActiveLiveTab}
+              onTabChange={handleLiveTabChange}
             />
 
-            {!isLiveActive && previewLiveConsole && telemetryMode !== 'DEMO' && (
+            {!isLiveActive && previewLiveConsole && (
               <div className="flex items-center justify-between flex-wrap gap-2 px-4 py-2.5 mb-4 rounded-lg bg-cyan-950/40 border border-cyan-500/40 text-xs font-mono text-cyan-300">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
@@ -1669,23 +1728,30 @@ export default function LiveTelemetryPage() {
                 <span>{currentVenueName}</span>
               </div>
             </div>
-            <CircuitMap 
-              circuitId={selectedCircuit} 
-              drivers={activeDriversList as any}
-              showStats={false}
-              showCorners={true}
-              activeDriverCode={activeDriverCode || ''}
-              onHoverDriver={setActiveDriverCode}
-              onCornerSelect={(corner) => {
-                if (corner) {
-                  const cornerKey = `t${corner.number}${corner.letter || ''}`.toLowerCase();
-                  router.push(`/gallery?circuit=${selectedCircuit}&corner=${cornerKey}`);
-                }
-              }}
-            />
+            <ChartDrawReveal revisionKey={selectedCircuit}>
+              <CircuitMap
+                circuitId={selectedCircuit}
+                drivers={activeDriversList as any}
+                showStats={false}
+                showCorners={true}
+                activeDriverCode={activeDriverCode || ''}
+                onHoverDriver={setActiveDriverCode}
+                onCornerSelect={(corner) => {
+                  if (corner) {
+                    const cornerKey = `t${corner.number}${corner.letter || ''}`.toLowerCase();
+                    router.push(`/gallery?circuit=${selectedCircuit}&corner=${cornerKey}`);
+                  }
+                }}
+              />
+            </ChartDrawReveal>
           </div>
 
           {/* Phase 4 Live Race Intelligence Modules Viewport */}
+          <div
+            ref={liveModuleRef}
+            id={`live-module-${activeLiveTab}`}
+            className="w-full scroll-mt-24"
+          >
           {activeLiveTab === 'multiview' && (
             <div className="flex flex-col gap-5 w-full">
               {/* Primary Dual View: Timing Tower & Realtime Telemetry HUD */}
@@ -1785,6 +1851,7 @@ export default function LiveTelemetryPage() {
               />
             </div>
           )}
+          </div>
 
           {/* Mission Control // Race Director Live Feed */}
           <div className="panel w-full max-w-full overflow-hidden bg-slate-950/80 border border-slate-800 rounded-xl p-4 shadow-xl">

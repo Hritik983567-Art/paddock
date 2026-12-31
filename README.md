@@ -1,99 +1,85 @@
-# 🏎️ PADDOCK TELEMETRY — F1 Command Center & Telemetry Reconnaissance
+# 🏎️ PADDOCK — Beyond the Race
 
-[![Next.js 16](https://img.shields.io/badge/Next.js-16%20(Turbopack)-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/Vitest-68%20Passing%20(10%20Suites)-3ECF8E?style=for-the-badge&logo=vitest)](./docs/09_TESTING_STRATEGY.md)
-[![Supabase PKCE](https://img.shields.io/badge/Supabase-Auth%20PKCE-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
-[![FastF1 Telemetry](https://img.shields.io/badge/FastF1-Python%20Engine-FF1801?style=for-the-badge&logo=formula1)](https://github.com/theOdev/FastF1)
-[![Circuits Supported](https://img.shields.io/badge/F1%20Circuits-78%20Tracks-E10600?style=for-the-badge&logo=formula1)](https://www.formula1.com/)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16.2.10%20(Webpack)-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![React 19](https://img.shields.io/badge/React-19.2.4-61DAFB?style=for-the-badge&logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss)](https://tailwindcss.com/)
+[![Tests](https://img.shields.io/badge/Vitest-199%20Passing%20(18%20Suites)-3ECF8E?style=for-the-badge&logo=vitest)](./docs/09_TESTING_STRATEGY.md)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth%20%26%20Postgres-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
+[![Circuits](https://img.shields.io/badge/F1%20Circuits-78%20Tracks-FF1801?style=for-the-badge&logo=formula1)](https://www.formula1.com/)
 
-**Paddock Telemetry** is a state-of-the-art Formula 1 telemetry, pit-wall reconnaissance, and race prediction command center. Built with **Next.js 16 (App Router)**, **TypeScript**, **Supabase PKCE Auth**, and **FastF1 Python telemetry data integration**, Paddock delivers real-time driver tracking, 60fps vector track canvas rendering, teammate head-to-head battle metrics, calibrated post-qualifying machine learning race predictions, and comprehensive corner telemetry for **78 F1 circuits**.
+**PADDOCK — Beyond the Race** is an all-in-one Formula 1 platform featuring live telemetry standby/streaming, circuit reconnaissance, strategy analysis, post-qualifying ML race predictions, editorial news, and a personal workspace. Built with **Next.js 16.2.10 (App Router, `--webpack`)**, **React 19.2.4**, **TypeScript 5**, **Tailwind CSS v4**, **Chart.js**, **Three.js** (library installed; 3D viewer mount pending), **Python 3.10 + LightGBM**, and **Supabase**.
 
 ---
 
-## 📘 Comprehensive Engineering Documentation Suite
+## 📘 Engineering Documentation Suite
 
-Paddock Telemetry provides an enterprise-grade, modular software engineering documentation suite:
-
-| Specification Document | Focus Area | Description |
+| Document | Focus Area | Description |
 | :--- | :--- | :--- |
-| **[DESIGN.md](./DESIGN.md)** | Design System & Tokens | Translucent glassmorphism, official F1 typography, and HUD specifications |
+| **[DESIGN.md](./DESIGN.md)** | Design System, Motion & Skeletons | Color tokens, typography, Hybrid Motion System, Skeleton Shader System, and SVG canvas standards |
+| **[AGENTS.md](./AGENTS.md)** | Agent Rules & Invariants | Data integrity rules, Tailwind v4 gotchas, 2027 grid & motion system invariants |
+| **[CLAUDE.md](./CLAUDE.md)** | Developer Cheat Sheet | Common commands, architecture summary, API routes, and testing conventions |
 | **[01_PRD.md](./docs/01_PRD.md)** | Product Requirements | Product vision, target personas, problem statement, and roadmap |
 | **[02_SRS.md](./docs/02_SRS.md)** | Software Requirements | Functional & non-functional system requirements and SLAs |
 | **[03_USER_STORIES.md](./docs/03_USER_STORIES.md)** | User Stories & BDD | Agile epics, user stories, and Gherkin acceptance criteria |
-| **[04_SYSTEM_ARCHITECTURE.md](./docs/04_SYSTEM_ARCHITECTURE.md)** | System Architecture | Next.js 16 + FastF1 + Supabase diagrams, coordinate pipelines |
+| **[04_SYSTEM_ARCHITECTURE.md](./docs/04_SYSTEM_ARCHITECTURE.md)** | System Architecture | Next.js 16 + FastF1/Python + Supabase architecture diagrams |
 | **[05_DATABASE_DESIGN.md](./docs/05_DATABASE_DESIGN.md)** | Database Design | PostgreSQL schema, ERD diagrams, triggers, and RLS policies |
-| **[06_API_SPECIFICATION.md](./docs/06_API_SPECIFICATION.md)** | API Specification | Complete endpoints reference, caching proxies, and status codes |
-| **[07_UI_UX_SPECIFICATION.md](./docs/07_UI_UX_SPECIFICATION.md)** | UI/UX Specification | Dark pit-wall design tokens, tire palettes, 60fps canvas rules |
-| **[08_SECURITY.md](./docs/08_SECURITY.md)** | Security Architecture | PKCE auth, hardened CSP without unsafe-eval, rate limiting |
-| **[09_TESTING_STRATEGY.md](./docs/09_TESTING_STRATEGY.md)** | QA & Benchmarks | Tracked 1,000-op benchmark suite, concurrency stress tests, build audits |
+| **[06_API_SPECIFICATION.md](./docs/06_API_SPECIFICATION.md)** | API Specification | All 13 live route handlers, validation rules, error codes, and caching |
+| **[07_UI_UX_SPECIFICATION.md](./docs/07_UI_UX_SPECIFICATION.md)** | UI/UX Specification | Dark pit-wall design tokens, tire palettes, and canvas rules |
+| **[08_SECURITY.md](./docs/08_SECURITY.md)** | Security Architecture | PKCE auth, hardened CSP, JWT cookies, and rate limiting |
+| **[09_TESTING_STRATEGY.md](./docs/09_TESTING_STRATEGY.md)** | QA & Benchmarks | 18 Vitest suites (199 tests), Playwright config, benchmarks, and build status |
 | **[10_DEPLOYMENT.md](./docs/10_DEPLOYMENT.md)** | Deployment & Ops | Environment matrix, Vercel/Docker deployment, and smoke tests |
-| **[STRATEGY_LAB_REDESIGN_PLAN.md](./docs/STRATEGY_LAB_REDESIGN_PLAN.md)** | Strategy Lab Plan | Architecture, correctness audits, and Clean Tabbed Cockpit specs |
+| **[PREDICTOR_DATA_QUALITY_REPORT.md](./docs/PREDICTOR_DATA_QUALITY_REPORT.md)** | Predictor Data Quality | Dataset integrity verification |
+| **[PREDICTOR_MODEL_EVALUATION.md](./docs/PREDICTOR_MODEL_EVALUATION.md)** | Predictor Evaluation | Model evaluation report (mirrors `models/predictor/v1.0.0/EVALUATION_REPORT.md`) |
+| **[STRATEGY_LAB_REDESIGN_PLAN.md](./docs/STRATEGY_LAB_REDESIGN_PLAN.md)** | Strategy Lab Plan | Strategy Lab architecture and Clean Tabbed Cockpit specs |
 
 ---
 
-## ⚡ Key Systems & Core Features
+## 🧭 Navigation & Core Tabs
 
-### 🗺️ 1. 78 F1 Circuit Satellite Canvas & Corner Reconnaissance (`/gallery`)
-- **Two-Tier Track Registry**:
-  - **24 Modern Championship Venues**: Fully verified centerline path vectors (`path`), authentic sector split gates (S1/S2/S3), speed trap coordinates, and calibrated apex telemetry specs (entry/apex/exit speeds in km/h, braking G-forces, typical gear selection, DRS zones).
-  - **54 Heritage & Historic Venues**: Track layout outlines, official circuit lengths, corner names, and archival records (e.g. Nordschleife, Brands Hatch, Kyalami, Sepang, Indianapolis).
-- **Canonical Geographic Orientation Fidelity**: Preserves true broadcast track orientations while supporting calibrated FastF1 rotations and opt-in auto-settle.
-- **5-Pass Iterative Collision Relaxation**: Dynamically spaces corner badges in tight chicanes with a 38px clearance threshold, preventing badge overlap and eliminating hover jitter.
-- **Intelligent Apex Matcher**: Dynamically maps corner selections to verified high-resolution apex photography and fallback team wallpapers.
+| # | Tab | Route | Highlights |
+| :---: | :--- | :--- | :--- |
+| 1 | **Home** | `/` | Active real-time season lock (auto-rolls over to next season after the finale), countdown, live race intelligence, standings, news, and paddock insight |
+| 2 | **Race Centre** | `/standings` | Full season calendar (including **2027**), driver & constructor standings, session schedules, race results, and year/filter controls |
+| 3 | **Live & Replay** | `/live` & `/replay` | Honest live standby state (no demo data leakage), FastF1 GPS circuit tracks, URL-synced module sub-tabs (`?tab=...#live-module-...`), timing tower, tyre strategy, telemetry, and replay controls |
+| 4 | **Analytics** | `/lab` | Strategy Lab cockpit: Pit Stop Review, Race Pace & Lap Deltas (`WhereWasTimeLost`), Tyre Stints & Wear Slopes, Circuit Demands, plus shape-matched skeleton loaders |
+| 5 | **Predictor** | `/predictor` | Post-qualifying LightGBM/ensemble race win probabilities, pre-qualifying gating, **22-driver** 2027 dropdown podium picks, saved picks ledger, and SHA-256 audit history |
+| 6 | **News** | `/news` | RSS/Atom aggregation with feed-first + batched `og:image`/`twitter:image` real photo extraction, category filtering, search, sorting, and hybrid publisher reading |
+| 7 | **Explore** | `/gallery` | **78 F1 circuits** (26 modern calendar IDs + 52 historic/heritage venues), **386 core corner entries**, searchable `OriginMenu` circuit switcher, interactive 2D `CircuitMap`, and corner reconnaissance modal |
+| 8 | **My Paddock** | `/account` | Profile settings, avatar presets, favourites, saved bookmarks, recent activity, submitted podium picks (clearly labeled browser-local `localStorage`), and cloud-synced Supabase `telemetry_presets` CRUD |
 
-### 🤖 2. Post-Qualifying AI Race Prediction Workstation (`/predictor`)
-- **Calibrated Grid Model**: Probabilistic win distributions based on Saturday Qualifying starting grid order, constructor performance indices, and circuit DNA.
-- **Saturday Qualifying State Gating**: Pre-qualifying sessions display an interactive countdown rather than speculative guesswork.
-- **Historical Accuracy Ledger**: Audits all past predictions against official FIA classified finishes with empirical delta tracking.
-- **2026 Grid Calibrations**: Fully reflects modern constructor switches (Hamilton at Ferrari, Sainz at Williams, Hulkenberg/Bortoleto at Kick Sauber).
-
-### ⏱️ 3. 60fps Interactive Race Replay Engine (`/replay`)
-- **High-Fidelity Track Geometry & Starting Grid**: High-density SVG centerline paths for all 78 venues with official sector color coding (Cyan/Gold/Magenta), upright split gates, and realistic 2x2 starting grid staging along the main straight.
-- **GPU-Accelerated Canvas Engine**: 60fps telemetry playback engine displaying car positions, gaps, and telemetry graphs.
-- **Playback Controls**: Variable rates (1x, 2x, 5x, 10x), scrubber timeline, frame stepping, and lap-by-lap playback.
-- **Telemetry Gauges**: Real-time tachometers, speed monitors, DRS status, ERS charge %, and tire compound degradation indicators.
-
-### ⚔️ 4. Teammate Head-to-Head Battle Portal (`/teammates`)
-- **Constructor Rivalries**: H2H comparisons across all 10 F1 constructor teams.
-- **Telemetry Delta Graphs**: Cumulative championship points progression curves, qualifying pace deltas, and finishing statistics.
-
-### 🔬 5. Clean Tabbed Strategy Lab & Tactical Cockpit (`/lab`)
-The Strategy Lab delivers an uncluttered, high-signal Formula 1 tactical command center:
-- **Cockpit Tab Switcher (`LabHeader.tsx`)**: High-contrast horizontal tab bar allowing instant switching across four focused tactical workspaces.
-- **Unified Session Command Ribbon (`GrandPrixSummaryBar.tsx`)**: Compact 2-row command bar providing Round selection, circuit venue metadata, a liveried Driver 1 vs Driver 2 comparator, and a 4-cell telemetry strip (**Winner • Race Distance • Pole Position • Fastest Lap**).
-- **Four Dedicated Tactical Workspaces**:
-  1. **Field Pit Stop Strategy (`PitStopReview.tsx`)**: Field pit stop timeline across laps 1 through $N$ with a normalized lap ruler, stationary durations, in/out-lap loss breakdown, and a toggleable alternate undercut simulator.
-  2. **Race Pace & Lap Deltas (`WhereWasTimeLost.tsx`)**: Continuous unshifted lap pace progression (`spanGaps: false`), clean pace averages, consistency scores, and head-to-head delta progression with integrated outlier cutoff controls.
-  3. **Tyre Stints & Wear Slopes (`TyreStintStory.tsx`)**: Technical Pirelli compound allocation strip (`⚪ Hard`, `🟡 Medium`, `🔴 Soft`), fuel burnoff compensation ($+0.055\text{s/lap}$), and full-grid stint longevity matrix.
-  4. **Circuit Demands & Track DNA (`CircuitStrengths.tsx`)**: Chassis trait decomposition (S1 aero, S2 mechanical, S3 traction) with deep links directly into 2D circuit reconnaissance.
-
-### 🔐 6. Translucent Glassmorphic Pit-Wall Authentication Portal (`AuthGate.tsx`)
-- **Frosted Glassmorphism**: Translucent centered card (`backdrop-filter: blur(24px) saturate(140%)`) that preserves the wide-angle Formula 1 car background without vertical screen slicing or visual clutter.
-- **Official F1 Broadcasting Typography**: Styled exclusively with `Titillium Web`, `Roboto Condensed`, and `Inter`.
-- **Enterprise Security**: Supabase PKCE authentication, Web Crypto HS256 JWT `HttpOnly; Secure; SameSite=Lax` cookies, and Google OAuth 2.0 device account picker.
+Additional routes include `/drivers`, `/teammates`, `/compare`, `/schedule`, `/tracker`, `/forgot-password`, `/update-password`, `/auth/callback`, `/unauthorized`, and legal/support pages (`/privacy`, `/terms`, `/cookies`, `/security`, `/accessibility`, `/acceptable-use`, `/disclaimer`, `/support`).
 
 ---
 
-## 📐 System Architecture Summary
+## ✨ Platform Engineering Highlights
 
-```mermaid
-graph LR
-    Client["🖥️ Client (Next.js 16 App Router)"] --> API["⚡ API Gateway (/api/circuits, /api/auth)"]
-    Client --> Lab["🔬 Strategy Lab (/lab: Circuit DNA + Tyre Physics + Pit Duels)"]
-    Client --> Predictor["🤖 AI Race Predictor (/predictor: Win Distributions & Ledger)"]
-    API --> Engine["🏎️ Coordinate Engine (circuitTransform.ts)"]
-    API --> Proxy["🐍 FastF1 Python Telemetry Proxy"]
-    Proxy --> FastF1["🌐 Official F1 Timing & Telemetry Data"]
-    Client --> Supabase["🔐 Supabase PKCE Auth & Session Guard"]
-```
+### 1. Confirmed 2027 FIA Formula 1 Grid (11 Teams, 22 Drivers)
+Updated across driver media, teammate comparisons, predictor pickers, tracker fallbacks, auth team selection, and account preferences — including **Audi** (`#27` Hülkenberg, `#5` Bortoleto), **Cadillac** (`#11` Pérez, `#77` Bottas), **Haas** (`#87` Bearman, `#50` Rafael Câmara), **Racing Bulls** (`#30` Lawson, `#41` Lindblad), and **Red Bull** (`#3` Verstappen, `#6` Hadjar), alongside automatic post-finale season rollover (`app/lib/seasonRollover.ts`).
+
+### 2. Strict Data Integrity (No Demo Leakage)
+- **Live & Replay (`/live`)**: `DEMO PREVIEW` mode removed; live timing starts genuinely empty and shows honest standby/unavailable states when no live session is streaming.
+- **Tracks Registry (`app/lib/tracksRegistry.ts`)**: All 9 former synthetic placeholder paths replaced with downsampled FastF1 GPS coordinates. `CircuitMap.tsx` surfaces honest `CIRCUIT DATA UNAVAILABLE` + retry instead of stub fallback geometry.
+- **API Honesty**: `/api/weather` returns HTTP `400` when `lat`/`lon` are missing/invalid (no Baku fallback). `/api/auth/login` returns `400` on malformed JSON. `/api/auth/register` returns `502`/`503` if Supabase registration fails (no fake-success local JWT).
+- **Storage Transparency (`/account`)**: Browser-local features (`localStorage` — saved items, activity, interests, avatar, compact density, submitted picks) are explicitly separated from Supabase cloud-synced data (`telemetry_presets`, `race_prediction_snapshots`).
+
+### 3. Paddock Hybrid Motion System (Zero External Animation Libraries)
+Implemented in [`app/components/ui/Motion.tsx`](./app/components/ui/Motion.tsx), [`app/components/ui/Toast.tsx`](./app/components/ui/Toast.tsx), and `.pk-*` utilities in [`app/globals.css`](./app/globals.css) with zero external animation dependencies:
+- **Primitives**: `PageTransition`, `GlideSegmented` / `useGlideIndicator`, `OriginMenu`, `MagneticButton` / `MagneticLink`, `ProgressButton`, `InteractiveCard` (tilt + spotlight), `ParallaxMedia` (with `onError` support), `SquashToggle`, `RollingCounter`, `ChartDrawReveal`, `ProgressRing`, modal backdrop/panel transitions (`.pk-modal-backdrop`, `.pk-modal-panel`), staggered card/row reveals (`.pk-stagger`, `.pk-row-enter`), and spring toasts (`.pk-spring-toast`).
+- **Accessibility**: Cursor-reactive effects are strictly gated behind `(any-hover: hover) and (any-pointer: fine)` and all animations/transitions respect `prefers-reduced-motion: reduce`.
+- **Tailwind CSS v4 Note**: Use inline `style` for dynamic state overrides or suffix `!` (`absolute!`) — prefix `!` modifiers from Tailwind v3 are ignored in v4.
+
+### 4. Global Skeleton Shader System
+Centralized shimmer placeholders in [`app/components/ui/Skeleton.tsx`](./app/components/ui/Skeleton.tsx) matching component layouts across all tabs (including `SkeletonChartPanel` and `SkeletonStandingsTable`).
+
+### 5. Real Editorial Photo Extraction (`/api/news`)
+[`app/api/news/route.ts`](./app/api/news/route.ts) prioritizes feed XML media tags (`<media:content>`, `<media:thumbnail>`, `<enclosure>`, `<img>`), inspects both `twitter:image` and `og:image`, caches resolved URLs in memory (`ogImageCache`, capped at 200), and scrapes missing images politely in batches of 4 (`6000ms` timeout).
 
 ---
 
 ## 🛠️ Environment Setup (`.env.local`)
 
-Create a `.env.local` file in the root directory:
+Copy `.env.example` to `.env.local` and supply your values:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-supabase-project.supabase.co
@@ -103,15 +89,19 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 JWT_SECRET=your-secure-jwt-secret-key
 ```
 
+> Local dev auth bypass is **never** enabled by default and is strictly gated behind `localhost`/`127.0.0.1`, `NODE_ENV=development`, and explicit `ENABLE_DEV_AUTH_BYPASS=true` + `NEXT_PUBLIC_ENABLE_DEV_AUTH_BYPASS=true`.
+
 ---
 
 ## 🚀 Running Locally
+
+**Requirement**: Node.js **22+** (for `@supabase/supabase-js`) and Python **3.10+** (for ML model inference checks).
 
 ```bash
 # 1. Install dependencies
 npm install
 
-# 2. Start Next.js development server
+# 2. Start Next.js development server (webpack)
 npm run dev
 ```
 
@@ -122,20 +112,29 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 ## 🧪 Testing & Verification
 
 ```bash
-# Run unit and integration tests (68 tests across 10 suites)
+# TypeScript check (strict zero-error policy)
+npx tsc --noEmit
+
+# Unit & integration tests (18 suites, 199 tests)
 npm test
 
-# Run TypeScript compilation check
-npx tsc --noEmit
+# Benchmark suite (1,000-op throughput)
+npm run test:benchmark
+
+# Production build (38/38 routes)
+npm run build
+
+# ESLint check
+npm run lint
 ```
+
+Playwright configuration lives at [`playwright.config.ts`](./playwright.config.ts) with specs under `tests/e2e/paddock.spec.ts` (excluded from Vitest and TypeScript `tsconfig.json`).
 
 ---
 
-## 🛩️ Deployment
+## 📋 Known Deferred Items
 
-```bash
-# Production build check
-npm run build
-```
-
-Deploy seamlessly to **[Vercel](https://vercel.com)** by connecting your GitHub repository.
+- **Explore 3D WebGL viewer**: [`app/lib/circuitMesh.ts`](./app/lib/circuitMesh.ts) defines `buildCircuitMesh` using `three`, but no WebGL `<canvas>` viewer is mounted on `/gallery` yet.
+- **Pre-existing ESLint findings**: `npm run lint` currently reports pre-existing warnings/errors (15 errors / 36 warnings, e.g., `react-hooks/refs`, `react-hooks/immutability`) outside the motion rollout.
+- **Live Supabase profile/presets**: `GET /api/profile` and `telemetry_presets` CRUD require a real signed-in Supabase Auth session (they report errors honestly under the local dev bypass).
+- **Housekeeping**: Explore top header badges still display legacy `24 CIRCUITS` / `1950–2026` copy, and `app/gallery/components/CircuitSelector.tsx` is unused.

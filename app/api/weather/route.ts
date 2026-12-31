@@ -26,10 +26,28 @@ function getWindArrow(deg: number): string {
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const lat = searchParams.get('lat') || '40.3725';
-    const lon = searchParams.get('lon') || '49.8533';
+    const rawLat = searchParams.get('lat');
+    const rawLon = searchParams.get('lon');
 
-    const cacheKey = `${parseFloat(lat).toFixed(3)},${parseFloat(lon).toFixed(3)}`;
+    if (rawLat === null || rawLon === null || rawLat.trim() === '' || rawLon.trim() === '') {
+      return NextResponse.json(
+        { error: 'Missing required query parameters: lat and lon.' },
+        { status: 400 }
+      );
+    }
+
+    const latNum = Number(rawLat);
+    const lonNum = Number(rawLon);
+    if (!Number.isFinite(latNum) || !Number.isFinite(lonNum) || latNum < -90 || latNum > 90 || lonNum < -180 || lonNum > 180) {
+      return NextResponse.json(
+        { error: 'Invalid coordinates. Expected numeric lat (-90..90) and lon (-180..180).' },
+        { status: 400 }
+      );
+    }
+
+    const lat = String(latNum);
+    const lon = String(lonNum);
+    const cacheKey = `${latNum.toFixed(3)},${lonNum.toFixed(3)}`;
     const now = Date.now();
     const cached = memoryCache.get(cacheKey);
 

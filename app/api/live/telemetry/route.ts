@@ -8,8 +8,8 @@ interface LiveDriverPayload {
   teamId: string;
   teamName: string;
   position: number;
-  gapToLeader: number;
-  intervalToAhead: number;
+  gapToLeader: number | null;
+  intervalToAhead: number | null;
   lastLapTime: string;
   bestLapTime: string;
   isFastestSector: boolean;
@@ -17,45 +17,58 @@ interface LiveDriverPayload {
   sector1?: { value: string; isPersonalFastest?: boolean; isOverallFastest?: boolean };
   sector2?: { value: string; isPersonalFastest?: boolean; isOverallFastest?: boolean };
   sector3?: { value: string; isPersonalFastest?: boolean; isOverallFastest?: boolean };
-  speedTrap: number;
-  tyre: 'S' | 'M' | 'H' | 'I' | 'W';
-  tyreAge: number;
+  speedTrap: number | null;
+  tyre: 'S' | 'M' | 'H' | 'I' | 'W' | null;
+  tyreAge: number | null;
   status: 'RACING' | 'IN PIT' | 'OUT' | 'RETIRED';
-  pitStops: number;
+  pitStops: number | null;
 }
 
-// 2026 Championship Driver Roster metadata for authentic live session mapping
-interface DriverRosterEntry {
-  driverId: string;
-  code: string;
-  name: string;
-  number: string;
-  teamId: string;
-  teamName: string;
+function normalizeTeamId(teamName?: string): string {
+  if (!teamName) return 'unknown';
+  const t = teamName.toLowerCase();
+  if (t.includes('mclaren')) return 'mclaren';
+  if (t.includes('ferrari')) return 'ferrari';
+  if (t.includes('red bull racing') || (t.includes('red bull') && !t.includes('racing bulls'))) return 'red_bull';
+  if (t.includes('mercedes')) return 'mercedes';
+  if (t.includes('aston martin')) return 'aston_martin';
+  if (t.includes('alpine')) return 'alpine';
+  if (t.includes('williams')) return 'williams';
+  if (t.includes('racing bulls') || t === 'rb' || t.includes('visa cash')) return 'rb';
+  if (t.includes('haas')) return 'haas';
+  if (t.includes('sauber') || t.includes('kick') || t.includes('audi')) return 'sauber';
+  if (t.includes('cadillac')) return 'cadillac';
+  return t.replace(/[^a-z0-9]+/g, '_');
 }
 
-const OFFICIAL_2026_DRIVER_ROSTER: DriverRosterEntry[] = [
-  { driverId: 'norris', code: 'NOR', name: 'Lando Norris', number: '4', teamId: 'mclaren', teamName: 'McLaren' },
-  { driverId: 'verstappen', code: 'VER', name: 'Max Verstappen', number: '1', teamId: 'red_bull', teamName: 'Red Bull Racing' },
-  { driverId: 'leclerc', code: 'LEC', name: 'Charles Leclerc', number: '16', teamId: 'ferrari', teamName: 'Ferrari' },
-  { driverId: 'piastri', code: 'PIA', name: 'Oscar Piastri', number: '81', teamId: 'mclaren', teamName: 'McLaren' },
-  { driverId: 'hamilton', code: 'HAM', name: 'Lewis Hamilton', number: '44', teamId: 'ferrari', teamName: 'Ferrari' },
-  { driverId: 'russell', code: 'RUS', name: 'George Russell', number: '63', teamId: 'mercedes', teamName: 'Mercedes' },
-  { driverId: 'antonelli', code: 'ANT', name: 'Andrea Kimi Antonelli', number: '12', teamId: 'mercedes', teamName: 'Mercedes' },
-  { driverId: 'sainz', code: 'SAI', name: 'Carlos Sainz', number: '55', teamId: 'williams', teamName: 'Williams' },
-  { driverId: 'albon', code: 'ALB', name: 'Alexander Albon', number: '23', teamId: 'williams', teamName: 'Williams' },
-  { driverId: 'alonso', code: 'ALO', name: 'Fernando Alonso', number: '14', teamId: 'aston_martin', teamName: 'Aston Martin' },
-  { driverId: 'stroll', code: 'STR', name: 'Lance Stroll', number: '18', teamId: 'aston_martin', teamName: 'Aston Martin' },
-  { driverId: 'gasly', code: 'GAS', name: 'Pierre Gasly', number: '10', teamId: 'alpine', teamName: 'Alpine' },
-  { driverId: 'doohan', code: 'DOO', name: 'Jack Doohan', number: '7', teamId: 'alpine', teamName: 'Alpine' },
-  { driverId: 'tsunoda', code: 'TSU', name: 'Yuki Tsunoda', number: '22', teamId: 'rb', teamName: 'Racing Bulls' },
-  { driverId: 'hadjar', code: 'HAD', name: 'Isack Hadjar', number: '6', teamId: 'rb', teamName: 'Racing Bulls' },
-  { driverId: 'lawson', code: 'LAW', name: 'Liam Lawson', number: '30', teamId: 'red_bull', teamName: 'Red Bull Racing' },
-  { driverId: 'hulkenberg', code: 'HUL', name: 'Nico Hülkenberg', number: '27', teamId: 'sauber', teamName: 'Sauber' },
-  { driverId: 'bortoleto', code: 'BOR', name: 'Gabriel Bortoleto', number: '5', teamId: 'sauber', teamName: 'Sauber' },
-  { driverId: 'bearman', code: 'BEA', name: 'Oliver Bearman', number: '87', teamId: 'haas', teamName: 'Haas F1 Team' },
-  { driverId: 'ocon', code: 'OCO', name: 'Esteban Ocon', number: '31', teamId: 'haas', teamName: 'Haas F1 Team' }
-];
+function mapOpenF1Compound(raw?: string | null): 'S' | 'M' | 'H' | 'I' | 'W' | null {
+  if (!raw) return null;
+  const c = raw.toUpperCase();
+  if (c.startsWith('SOFT')) return 'S';
+  if (c.startsWith('MED')) return 'M';
+  if (c.startsWith('HARD')) return 'H';
+  if (c.startsWith('INTER')) return 'I';
+  if (c.startsWith('WET')) return 'W';
+  return null;
+}
+
+function resolveTrackStatus(raceControlEvents: any[]): 'GREEN' | 'YELLOW' | 'VSC' | 'SAFETY CAR' | 'RED FLAG' | 'CHEQUERED' | null {
+  if (!Array.isArray(raceControlEvents) || raceControlEvents.length === 0) return null;
+  for (let i = raceControlEvents.length - 1; i >= 0; i--) {
+    const evt = raceControlEvents[i];
+    const flag = String(evt?.flag || '').toUpperCase();
+    const msg = String(evt?.message || '').toUpperCase();
+    const cat = String(evt?.category || '').toUpperCase();
+    if (flag === 'RED' || msg.includes('RED FLAG')) return 'RED FLAG';
+    if (flag === 'CHEQUERED' || msg.includes('CHEQUERED FLAG')) return 'CHEQUERED';
+    if (cat === 'SAFETYCAR' || msg.includes('VIRTUAL SAFETY CAR') || msg.includes('VSC')) {
+      return msg.includes('VIRTUAL') || msg.includes('VSC') ? 'VSC' : 'SAFETY CAR';
+    }
+    if (flag === 'YELLOW' || flag === 'DOUBLE YELLOW') return 'YELLOW';
+    if (flag === 'GREEN' || flag === 'CLEAR' || msg.includes('TRACK CLEAR')) return 'GREEN';
+  }
+  return null;
+}
 
 function formatSecondsToLapTime(secs: number | null | undefined): string {
   if (secs === null || secs === undefined || isNaN(secs) || secs <= 0) return '—';
@@ -93,11 +106,13 @@ export async function GET(request: NextRequest) {
     // 1. Attempt to fetch real-time session from OpenF1 public live endpoints
     let openf1Drivers: LiveDriverPayload[] | null = null;
     let weatherData: any = null;
-    const trackStatus: 'GREEN' | 'YELLOW' | 'SAFETY CAR' | 'RED FLAG' = 'GREEN';
+    let trackStatus: 'GREEN' | 'YELLOW' | 'VSC' | 'SAFETY CAR' | 'RED FLAG' | 'CHEQUERED' | null = null;
+    let sessionMeta: { sessionKey: number; sessionName?: string; country?: string; circuitName?: string } | null = null;
+    const missingSources: string[] = [];
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
 
       // Probe OpenF1 latest session
       const sessRes = await fetch('https://api.openf1.org/v1/sessions?session_key=latest', {
@@ -107,129 +122,218 @@ export async function GET(request: NextRequest) {
 
       if (sessRes.ok) {
         const sessList = await sessRes.json();
-        const activeSess = sessList[0];
+        const activeSess = sessList?.[0];
 
         if (activeSess && activeSess.session_key) {
           const sessionKey = activeSess.session_key;
+          sessionMeta = {
+            sessionKey,
+            sessionName: activeSess.session_name,
+            country: activeSess.country_name,
+            circuitName: activeSess.circuit_short_name,
+          };
 
           const sessionStart = activeSess.date_start ? new Date(activeSess.date_start).getTime() : 0;
-          const sessionEnd = activeSess.date_end 
-            ? new Date(activeSess.date_end).getTime() 
+          const sessionEnd = activeSess.date_end
+            ? new Date(activeSess.date_end).getTime()
             : (sessionStart > 0 ? sessionStart + 3 * 3600 * 1000 : 0);
           const nowMs = Date.now();
           const isSessionOngoing = sessionStart > 0 && nowMs >= (sessionStart - 30 * 60 * 1000) && nowMs <= (sessionEnd + 60 * 60 * 1000);
 
-          const [posRes, weaRes, lapsRes, intRes] = await Promise.all([
-            isSessionOngoing 
-              ? fetch(`https://api.openf1.org/v1/position?session_key=${sessionKey}`, { signal: controller.signal })
-              : Promise.resolve({ ok: false, json: async () => [] } as any),
-            isSessionOngoing
-              ? fetch(`https://api.openf1.org/v1/weather?session_key=${sessionKey}`, { signal: controller.signal })
-              : Promise.resolve({ ok: false, json: async () => [] } as any),
-            isSessionOngoing
-              ? fetch(`https://api.openf1.org/v1/laps?session_key=${sessionKey}`, { signal: controller.signal })
-              : Promise.resolve({ ok: false, json: async () => [] } as any),
-            isSessionOngoing
-              ? fetch(`https://api.openf1.org/v1/intervals?session_key=${sessionKey}`, { signal: controller.signal })
-              : Promise.resolve({ ok: false, json: async () => [] } as any)
-          ]);
+          if (isSessionOngoing) {
+            const safeFetch = (url: string) =>
+              fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } })
+                .catch(() => ({ ok: false, json: async () => null } as Response));
 
-          if (weaRes.ok) {
-            const weaList = await weaRes.json();
-            const latestWeather = weaList[weaList.length - 1];
-            if (latestWeather) {
-              weatherData = {
-                airTemp: latestWeather.air_temperature ? String(Math.round(latestWeather.air_temperature)) : undefined,
-                trackTemp: latestWeather.track_temperature ? String(Math.round(latestWeather.track_temperature)) : undefined,
-                humidity: latestWeather.humidity ? `${Math.round(latestWeather.humidity)}%` : undefined,
-                windSpeed: latestWeather.wind_speed ? String(Math.round(latestWeather.wind_speed * 3.6)) : undefined,
-                rainfall: latestWeather.rainfall ? '1' : '0'
-              };
+            const [posRes, weaRes, lapsRes, intRes, drvRes, stintsRes, pitRes, rcRes] = await Promise.all([
+              safeFetch(`https://api.openf1.org/v1/position?session_key=${sessionKey}`),
+              safeFetch(`https://api.openf1.org/v1/weather?session_key=${sessionKey}`),
+              safeFetch(`https://api.openf1.org/v1/laps?session_key=${sessionKey}`),
+              safeFetch(`https://api.openf1.org/v1/intervals?session_key=${sessionKey}`),
+              safeFetch(`https://api.openf1.org/v1/drivers?session_key=${sessionKey}`),
+              safeFetch(`https://api.openf1.org/v1/stints?session_key=${sessionKey}`),
+              safeFetch(`https://api.openf1.org/v1/pit?session_key=${sessionKey}`),
+              safeFetch(`https://api.openf1.org/v1/race_control?session_key=${sessionKey}`),
+            ]);
+
+            if (weaRes.ok) {
+              const weaList = await weaRes.json();
+              const latestWeather = Array.isArray(weaList) ? weaList[weaList.length - 1] : null;
+              if (latestWeather) {
+                weatherData = {
+                  airTemp: latestWeather.air_temperature !== undefined ? String(Math.round(latestWeather.air_temperature)) : null,
+                  trackTemp: latestWeather.track_temperature !== undefined ? String(Math.round(latestWeather.track_temperature)) : null,
+                  humidity: latestWeather.humidity !== undefined ? `${Math.round(latestWeather.humidity)}%` : null,
+                  windSpeed: latestWeather.wind_speed !== undefined ? String(Math.round(latestWeather.wind_speed * 3.6)) : null,
+                  rainfall: latestWeather.rainfall !== undefined ? String(latestWeather.rainfall) : null
+                };
+              }
+            } else {
+              missingSources.push('weather');
             }
-          }
 
-          if (isSessionOngoing && posRes.ok) {
-            const posList = await posRes.json();
-            const lapsList = lapsRes.ok ? await lapsRes.json() : [];
-            const intervalsList = intRes.ok ? await intRes.json() : [];
+            if (rcRes.ok) {
+              const rcList = await rcRes.json();
+              trackStatus = resolveTrackStatus(rcList);
+            } else {
+              missingSources.push('race_control');
+            }
 
-            if (Array.isArray(posList) && posList.length > 0) {
-              const latestByDriver = new Map<number, any>();
-              posList.forEach((p: any) => {
-                latestByDriver.set(p.driver_number, p);
-              });
-
-              // Index laps by driver
-              const lapsByDriver = new Map<number, any[]>();
-              if (Array.isArray(lapsList)) {
-                lapsList.forEach((lap: any) => {
-                  const arr = lapsByDriver.get(lap.driver_number) || [];
-                  arr.push(lap);
-                  lapsByDriver.set(lap.driver_number, arr);
-                });
-              }
-
-              // Index latest intervals by driver
-              const intervalByDriver = new Map<number, any>();
-              if (Array.isArray(intervalsList)) {
-                intervalsList.forEach((inv: any) => {
-                  intervalByDriver.set(inv.driver_number, inv);
-                });
-              }
-
-              if (latestByDriver.size > 0) {
-                openf1Drivers = Array.from(latestByDriver.values())
-                  .sort((a, b) => a.position - b.position)
-                  .map((p: any) => {
-                    const dNum = p.driver_number;
-                    const matchedMeta = OFFICIAL_2026_DRIVER_ROSTER.find(d => d.number === String(dNum)) || {
-                      driverId: `driver_${dNum}`,
-                      code: `CAR${dNum}`,
-                      name: `Driver #${dNum}`,
-                      number: String(dNum),
-                      teamId: 'unknown',
-                      teamName: 'F1 Team'
-                    };
-
-                    const driverLaps = lapsByDriver.get(dNum) || [];
-                    const lastLap = driverLaps.length > 0 ? driverLaps[driverLaps.length - 1] : null;
-                    const validLapTimes = driverLaps
-                      .map((l: any) => l.lap_duration)
-                      .filter((d: any) => typeof d === 'number' && d > 0);
-                    const bestLapDuration = validLapTimes.length > 0 ? Math.min(...validLapTimes) : null;
-
-                    const intervalInfo = intervalByDriver.get(dNum);
-                    const gapToLeader = typeof intervalInfo?.gap_to_leader === 'number' ? intervalInfo.gap_to_leader : 0;
-                    const intervalToAhead = typeof intervalInfo?.interval === 'number' ? intervalInfo.interval : 0;
-
-                    const s1 = lastLap?.duration_sector_1 ? String(lastLap.duration_sector_1.toFixed(3)) : undefined;
-                    const s2 = lastLap?.duration_sector_2 ? String(lastLap.duration_sector_2.toFixed(3)) : undefined;
-                    const s3 = lastLap?.duration_sector_3 ? String(lastLap.duration_sector_3.toFixed(3)) : undefined;
-
-                    return {
-                      driverId: matchedMeta.driverId,
-                      code: matchedMeta.code,
-                      name: matchedMeta.name,
-                      number: matchedMeta.number,
-                      teamId: matchedMeta.teamId,
-                      teamName: matchedMeta.teamName,
-                      position: p.position,
-                      gapToLeader,
-                      intervalToAhead,
-                      lastLapTime: formatSecondsToLapTime(lastLap?.lap_duration),
-                      bestLapTime: formatSecondsToLapTime(bestLapDuration),
-                      isFastestSector: false,
-                      sector1: s1 ? { value: s1 } : undefined,
-                      sector2: s2 ? { value: s2 } : undefined,
-                      sector3: s3 ? { value: s3 } : undefined,
-                      speedTrap: lastLap?.st_speed ? Math.round(lastLap.st_speed) : 0,
-                      tyre: 'S' as const,
-                      tyreAge: driverLaps.length,
-                      status: lastLap?.is_pit_out_lap ? ('OUT' as const) : ('RACING' as const),
-                      pitStops: 0
-                    };
+            const driverRosterMap = new Map<number, { driverId: string; code: string; name: string; number: string; teamId: string; teamName: string }>();
+            if (drvRes.ok) {
+              const drvList = await drvRes.json();
+              if (Array.isArray(drvList)) {
+                drvList.forEach((d: any) => {
+                  const num = Number(d.driver_number);
+                  if (!Number.isFinite(num)) return;
+                  const fullName = d.full_name || d.broadcast_name || `Driver #${num}`;
+                  const teamName = d.team_name || 'Unknown Team';
+                  driverRosterMap.set(num, {
+                    driverId: (d.last_name || String(num)).toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+                    code: d.name_acronym || `CAR${num}`,
+                    name: fullName,
+                    number: String(num),
+                    teamId: normalizeTeamId(teamName),
+                    teamName,
                   });
+                });
               }
+            } else {
+              missingSources.push('drivers');
+            }
+
+            const stintsAvailable = stintsRes.ok;
+            const latestStintByDriver = new Map<number, any>();
+            if (stintsAvailable) {
+              const stintsList = await stintsRes.json();
+              if (Array.isArray(stintsList)) {
+                stintsList.forEach((st: any) => {
+                  const num = Number(st.driver_number);
+                  const existing = latestStintByDriver.get(num);
+                  if (!existing || (st.stint_number ?? 0) >= (existing.stint_number ?? 0)) {
+                    latestStintByDriver.set(num, st);
+                  }
+                });
+              }
+            } else {
+              missingSources.push('stints');
+            }
+
+            const pitAvailable = pitRes.ok;
+            const pitCountByDriver = new Map<number, number>();
+            if (pitAvailable) {
+              const pitList = await pitRes.json();
+              if (Array.isArray(pitList)) {
+                pitList.forEach((pit: any) => {
+                  const num = Number(pit.driver_number);
+                  pitCountByDriver.set(num, (pitCountByDriver.get(num) || 0) + 1);
+                });
+              }
+            } else {
+              missingSources.push('pit');
+            }
+
+            if (posRes.ok) {
+              const posList = await posRes.json();
+              const lapsList = lapsRes.ok ? await lapsRes.json() : [];
+              const intervalsList = intRes.ok ? await intRes.json() : [];
+              if (!lapsRes.ok) missingSources.push('laps');
+              if (!intRes.ok) missingSources.push('intervals');
+
+              if (Array.isArray(posList) && posList.length > 0) {
+                const latestByDriver = new Map<number, any>();
+                posList.forEach((p: any) => {
+                  latestByDriver.set(p.driver_number, p);
+                });
+
+                const lapsByDriver = new Map<number, any[]>();
+                if (Array.isArray(lapsList)) {
+                  lapsList.forEach((lap: any) => {
+                    const arr = lapsByDriver.get(lap.driver_number) || [];
+                    arr.push(lap);
+                    lapsByDriver.set(lap.driver_number, arr);
+                  });
+                }
+
+                const intervalByDriver = new Map<number, any>();
+                if (Array.isArray(intervalsList)) {
+                  intervalsList.forEach((inv: any) => {
+                    intervalByDriver.set(inv.driver_number, inv);
+                  });
+                }
+
+                if (latestByDriver.size > 0) {
+                  openf1Drivers = Array.from(latestByDriver.values())
+                    .sort((a, b) => a.position - b.position)
+                    .map((p: any) => {
+                      const dNum = Number(p.driver_number);
+                      const matchedMeta = driverRosterMap.get(dNum) || {
+                        driverId: `driver_${dNum}`,
+                        code: `CAR${dNum}`,
+                        name: `Driver #${dNum}`,
+                        number: String(dNum),
+                        teamId: 'unknown',
+                        teamName: 'Unavailable'
+                      };
+
+                      const driverLaps = lapsByDriver.get(dNum) || [];
+                      const lastLap = driverLaps.length > 0 ? driverLaps[driverLaps.length - 1] : null;
+                      const validLapTimes = driverLaps
+                        .map((l: any) => l.lap_duration)
+                        .filter((d: any) => typeof d === 'number' && d > 0);
+                      const bestLapDuration = validLapTimes.length > 0 ? Math.min(...validLapTimes) : null;
+
+                      const intervalInfo = intervalByDriver.get(dNum);
+                      const gapToLeader = typeof intervalInfo?.gap_to_leader === 'number' ? intervalInfo.gap_to_leader : null;
+                      const intervalToAhead = typeof intervalInfo?.interval === 'number' ? intervalInfo.interval : null;
+
+                      const s1 = lastLap?.duration_sector_1 ? String(lastLap.duration_sector_1.toFixed(3)) : undefined;
+                      const s2 = lastLap?.duration_sector_2 ? String(lastLap.duration_sector_2.toFixed(3)) : undefined;
+                      const s3 = lastLap?.duration_sector_3 ? String(lastLap.duration_sector_3.toFixed(3)) : undefined;
+
+                      const latestStint = latestStintByDriver.get(dNum);
+                      const tyre = stintsAvailable ? mapOpenF1Compound(latestStint?.compound) : null;
+                      let tyreAge: number | null = null;
+                      if (stintsAvailable && latestStint) {
+                        const baseAge = typeof latestStint.tyre_age_at_start === 'number' ? latestStint.tyre_age_at_start : 0;
+                        const latestLapNum = typeof lastLap?.lap_number === 'number' ? lastLap.lap_number : null;
+                        const stintStart = typeof latestStint.lap_start === 'number' ? latestStint.lap_start : null;
+                        if (latestLapNum !== null && stintStart !== null && latestLapNum >= stintStart) {
+                          tyreAge = baseAge + (latestLapNum - stintStart);
+                        } else if (typeof latestStint.tyre_age_at_start === 'number') {
+                          tyreAge = baseAge;
+                        }
+                      }
+
+                      const pitStops = pitAvailable ? (pitCountByDriver.get(dNum) || 0) : null;
+
+                      return {
+                        driverId: matchedMeta.driverId,
+                        code: matchedMeta.code,
+                        name: matchedMeta.name,
+                        number: matchedMeta.number,
+                        teamId: matchedMeta.teamId,
+                        teamName: matchedMeta.teamName,
+                        position: p.position,
+                        gapToLeader,
+                        intervalToAhead,
+                        lastLapTime: formatSecondsToLapTime(lastLap?.lap_duration),
+                        bestLapTime: formatSecondsToLapTime(bestLapDuration),
+                        isFastestSector: false,
+                        sector1: s1 ? { value: s1 } : undefined,
+                        sector2: s2 ? { value: s2 } : undefined,
+                        sector3: s3 ? { value: s3 } : undefined,
+                        speedTrap: lastLap?.st_speed ? Math.round(lastLap.st_speed) : null,
+                        tyre,
+                        tyreAge,
+                        status: lastLap?.is_pit_out_lap ? ('OUT' as const) : ('RACING' as const),
+                        pitStops
+                      };
+                    });
+                }
+              }
+            } else {
+              missingSources.push('position');
             }
           }
         }
@@ -246,6 +350,8 @@ export async function GET(request: NextRequest) {
         isLive: true,
         circuitId: circuit,
         source: 'OPENF1_LIVE_FEED',
+        session: sessionMeta,
+        missingSources,
         updatedAt: new Date().toISOString(),
         flagStatus: trackStatus,
         weather: weatherData,
@@ -274,7 +380,7 @@ export async function GET(request: NextRequest) {
       source: 'STANDBY',
       message: 'Pit-wall telemetry standby. Real-time telemetry streams strictly during official live track action.',
       updatedAt: new Date().toISOString(),
-      flagStatus: 'GREEN',
+      flagStatus: null,
       weather: weatherData || null,
       drivers: []
     };
@@ -301,7 +407,7 @@ export async function GET(request: NextRequest) {
       error: error?.message || 'Upstream live telemetry feed unavailable',
       message: 'Telemetry uplink error: unable to establish connection to upstream telemetry feed.',
       updatedAt: new Date().toISOString(),
-      flagStatus: 'GREEN',
+      flagStatus: null,
       weather: null,
       drivers: []
     };

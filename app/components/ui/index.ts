@@ -4,3 +4,7 @@ export * from './Badge';
 export * from './Modal';
 export * from './ImageWithFallback';
 export * from './DriverFaceCard';
+export * from './Icon';
+export * from './Skeleton';
+export * from './Motion';
+export * from './Toast';

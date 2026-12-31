@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from 'react';
 import { LapRecord, DriverResultItem } from '../types';
 import { Card } from '../../components/ui/Card';
+import { SkeletonChartPanel } from '../../components/ui/Skeleton';
+import { ChartDrawReveal, GlideSegmented, InteractiveCard, ProgressRing, RollingCounter } from '../../components/ui/Motion';
 import {
   calculatePaceStatistics,
   computePaceDeltaArray
@@ -245,6 +247,7 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
   const paceChartOptions = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: { duration: 750, easing: 'easeOutQuart' as const },
     interaction: {
       mode: 'index' as const,
       intersect: false
@@ -316,6 +319,7 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
   const deltaChartOptions = {
     responsive: true,
     maintainAspectRatio: false,
+    animation: { duration: 750, easing: 'easeOutQuart' as const },
     interaction: {
       mode: 'index' as const,
       intersect: false
@@ -412,34 +416,30 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
 
         {/* Integrated Filter & Plot Controls */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-          <button
-            onClick={() => setExcludeOutliers(!excludeOutliers)}
-            type="button"
-            className={`rounded px-2.5 py-1 font-bold transition-colors ${
-              excludeOutliers
-                ? 'border border-cyan-500 bg-cyan-950/60 text-cyan-300'
-                : 'border border-zinc-700 bg-zinc-900 text-zinc-400'
-            }`}
-          >
-            {excludeOutliers ? '⚡ CLEAN PACE FOCUS' : '🌐 FULL SCALE'}
-          </button>
+          <GlideSegmented
+            ariaLabel="Pace Scale Mode"
+            value={excludeOutliers ? 'clean' : 'full'}
+            onChange={(next) => setExcludeOutliers(next === 'clean')}
+            options={[
+              { id: 'clean', label: 'CLEAN PACE' },
+              { id: 'full', label: 'FULL SCALE' },
+            ]}
+          />
 
-          <button
-            onClick={() => setSmoothLines(!smoothLines)}
-            type="button"
-            className={`rounded px-2.5 py-1 font-bold transition-colors ${
-              smoothLines
-                ? 'border border-amber-500/80 bg-amber-950/40 text-amber-300'
-                : 'border border-zinc-700 bg-zinc-900 text-zinc-400'
-            }`}
-          >
-            {smoothLines ? '📈 SMOOTH' : '📐 LINEAR'}
-          </button>
+          <GlideSegmented
+            ariaLabel="Chart Line Interpolation"
+            value={smoothLines ? 'smooth' : 'linear'}
+            onChange={(next) => setSmoothLines(next === 'smooth')}
+            options={[
+              { id: 'smooth', label: 'SMOOTH' },
+              { id: 'linear', label: 'LINEAR' },
+            ]}
+          />
 
           <button
             onClick={() => setShowBenchmark(!showBenchmark)}
             type="button"
-            className={`rounded px-2.5 py-1 font-bold transition-colors ${
+            className={`rounded px-2.5 py-1.5 font-bold transition-colors pk-press-squash cursor-pointer ${
               showBenchmark
                 ? 'border border-zinc-500 bg-zinc-800 text-zinc-100'
                 : 'border border-zinc-700 bg-zinc-900 text-zinc-400'
@@ -468,8 +468,8 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
       {/* 2. Statistical Head-to-Head KPI Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {/* Driver 1 Card */}
-        <div className="rounded-xl border border-cyan-500/40 bg-zinc-900/80 p-3 sm:p-4">
-          <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2 mb-2.5">
+        <InteractiveCard spotlight className="pk-card-hover rounded-xl border border-cyan-500/40 bg-zinc-900/80 p-3 sm:p-4">
+          <div className="relative z-10 flex items-center justify-between border-b border-zinc-800/80 pb-2 mb-2.5">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
               <span className="font-mono text-xs font-black text-cyan-400">
@@ -481,37 +481,35 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 font-mono text-center">
+          <div className="relative z-10 grid grid-cols-4 gap-2 font-mono text-center items-center">
             <div className="rounded bg-zinc-950/60 p-1.5">
               <span className="block text-[9px] text-zinc-400">BEST</span>
               <span className="font-bold text-zinc-100 text-xs sm:text-sm">
-                {statsA.bestLapSec ? `${statsA.bestLapSec.toFixed(3)}s` : '—'}
+                <RollingCounter value={statsA.bestLapSec} decimals={3} suffix="s" />
               </span>
             </div>
             <div className="rounded bg-zinc-950/60 p-1.5">
               <span className="block text-[9px] text-zinc-400">CLEAN AVG</span>
               <span className="font-bold text-cyan-400 text-xs sm:text-sm">
-                {statsA.avgCleanPaceSec ? `${statsA.avgCleanPaceSec.toFixed(3)}s` : '—'}
+                <RollingCounter value={statsA.avgCleanPaceSec} decimals={3} suffix="s" />
               </span>
             </div>
-            <div className="rounded bg-zinc-950/60 p-1.5">
-              <span className="block text-[9px] text-zinc-400">CONSIST</span>
-              <span className="font-bold text-emerald-400 text-xs sm:text-sm">
-                {statsA.consistencyScore ? `${statsA.consistencyScore.toFixed(0)}%` : '—'}
-              </span>
+            <div className="rounded bg-zinc-950/60 p-1.5 flex flex-col items-center">
+              <span className="block text-[9px] text-zinc-400 mb-0.5">CONSIST</span>
+              <ProgressRing value={statsA.consistencyScore} size={42} strokeWidth={3.5} color="#00F0FF" />
             </div>
             <div className="rounded bg-zinc-950/60 p-1.5">
               <span className="block text-[9px] text-zinc-400">STD DEV (σ)</span>
               <span className="font-bold text-amber-400 text-xs sm:text-sm">
-                {statsA.stdDevSec ? `±${statsA.stdDevSec.toFixed(2)}s` : '—'}
+                <RollingCounter value={statsA.stdDevSec} decimals={2} prefix="±" suffix="s" />
               </span>
             </div>
           </div>
-        </div>
+        </InteractiveCard>
 
         {/* Driver 2 Card */}
-        <div className="rounded-xl border border-red-500/40 bg-zinc-900/80 p-3 sm:p-4">
-          <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2 mb-2.5">
+        <InteractiveCard spotlight className="pk-card-hover rounded-xl border border-red-500/40 bg-zinc-900/80 p-3 sm:p-4">
+          <div className="relative z-10 flex items-center justify-between border-b border-zinc-800/80 pb-2 mb-2.5">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-red-400"></span>
               <span className="font-mono text-xs font-black text-red-400">
@@ -523,33 +521,31 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 font-mono text-center">
+          <div className="relative z-10 grid grid-cols-4 gap-2 font-mono text-center items-center">
             <div className="rounded bg-zinc-950/60 p-1.5">
               <span className="block text-[9px] text-zinc-400">BEST</span>
               <span className="font-bold text-zinc-100 text-xs sm:text-sm">
-                {statsB.bestLapSec ? `${statsB.bestLapSec.toFixed(3)}s` : '—'}
+                <RollingCounter value={statsB.bestLapSec} decimals={3} suffix="s" />
               </span>
             </div>
             <div className="rounded bg-zinc-950/60 p-1.5">
               <span className="block text-[9px] text-zinc-400">CLEAN AVG</span>
               <span className="font-bold text-red-400 text-xs sm:text-sm">
-                {statsB.avgCleanPaceSec ? `${statsB.avgCleanPaceSec.toFixed(3)}s` : '—'}
+                <RollingCounter value={statsB.avgCleanPaceSec} decimals={3} suffix="s" />
               </span>
             </div>
-            <div className="rounded bg-zinc-950/60 p-1.5">
-              <span className="block text-[9px] text-zinc-400">CONSIST</span>
-              <span className="font-bold text-emerald-400 text-xs sm:text-sm">
-                {statsB.consistencyScore ? `${statsB.consistencyScore.toFixed(0)}%` : '—'}
-              </span>
+            <div className="rounded bg-zinc-950/60 p-1.5 flex flex-col items-center">
+              <span className="block text-[9px] text-zinc-400 mb-0.5">CONSIST</span>
+              <ProgressRing value={statsB.consistencyScore} size={42} strokeWidth={3.5} color="#00FF9C" />
             </div>
             <div className="rounded bg-zinc-950/60 p-1.5">
               <span className="block text-[9px] text-zinc-400">STD DEV (σ)</span>
               <span className="font-bold text-amber-400 text-xs sm:text-sm">
-                {statsB.stdDevSec ? `±${statsB.stdDevSec.toFixed(2)}s` : '—'}
+                <RollingCounter value={statsB.stdDevSec} decimals={2} prefix="±" suffix="s" />
               </span>
             </div>
           </div>
-        </div>
+        </InteractiveCard>
       </div>
 
       {/* 4. Chart 1: Real Lap Pace Progression */}
@@ -567,13 +563,11 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
         </div>
 
         {isLoading ? (
-          <div className="h-[380px] flex items-center justify-center font-mono text-xs text-cyan-400 animate-pulse">
-            Loading official lap records...
-          </div>
+          <SkeletonChartPanel height="h-[380px]" showHeader={false} variant="line" />
         ) : (
-          <div className="h-[380px] w-full">
+          <ChartDrawReveal revisionKey={`pace_${selectedDriverA}_${selectedDriverB}_${excludeOutliers}_${outlierCutoffMode}`} className="h-[380px] w-full">
             <Line data={realPaceChartData} options={paceChartOptions} />
-          </div>
+          </ChartDrawReveal>
         )}
       </Card>
 
@@ -592,13 +586,11 @@ export const WhereWasTimeLost: React.FC<WhereWasTimeLostProps> = ({
         </div>
 
         {isLoading ? (
-          <div className="h-[280px] flex items-center justify-center font-mono text-xs text-amber-400 animate-pulse">
-            Calculating lap deltas...
-          </div>
+          <SkeletonChartPanel height="h-[280px]" showHeader={false} variant="line" />
         ) : (
-          <div className="h-[280px] w-full">
+          <ChartDrawReveal revisionKey={`delta_${selectedDriverA}_${selectedDriverB}_${excludeOutliers}_${outlierCutoffMode}`} className="h-[280px] w-full">
             <Line data={deltaChartData} options={deltaChartOptions} />
-          </div>
+          </ChartDrawReveal>
         )}
       </Card>
 

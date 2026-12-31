@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { useSeason } from '../contexts/SeasonContext';
 import {
   fetchSeasonRounds,
@@ -27,10 +28,11 @@ import { ReplaySummary } from '../components/replay/ReplaySummary';
 import { JumpToMenu } from '../components/replay/JumpToMenu';
 import { KeyboardShortcutsModal } from '../components/replay/KeyboardShortcutsModal';
 import { ALL_F1_SEASONS } from '../utils/api';
+import { SkeletonCircuitMap, SkeletonTimingTower, SkeletonChartPanel } from '../components/ui/Skeleton';
 
 export default function ReplayPage() {
-  const { selectedSeason, setSelectedSeason } = useSeason();
-  const seasons = ALL_F1_SEASONS;
+  const { selectedSeason, setSelectedSeason, availableSeasons } = useSeason();
+  const seasons = availableSeasons;
 
   const [rounds, setRounds] = useState<{ round: string; raceName: string; circuitId: string; date: string; hasSprint?: boolean }[]>([]);
   const [selectedRound, setSelectedRound] = useState('');
@@ -251,7 +253,27 @@ export default function ReplayPage() {
   const prevLapData = raceData && currentLap > 1 ? raceData.laps.find(l => l.lapNumber === currentLap - 1) || null : null;
 
   return (
-    <section className="min-h-screen bg-[#050810] text-slate-100 p-4 md:p-6 font-sans">
+    <section className="text-slate-100 font-body space-y-5">
+      {/* Stitch LIVE & REPLAY Unified Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="block font-telemetry text-[11px] font-bold uppercase tracking-wider text-[#00F0FF]">
+            Race Monitoring &amp; Historical Analysis
+          </span>
+          <h1 className="font-display text-[28px] sm:text-[34px] font-bold uppercase tracking-tight text-white leading-tight">
+            Live &amp; Replay
+          </h1>
+        </div>
+        <div className="inline-flex bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-1 gap-1">
+          <Link href="/live" className="px-4 py-1.5 rounded-[4px] text-[#94A3B8] hover:text-white font-label text-xs font-semibold uppercase transition-colors">
+            Live
+          </Link>
+          <Link href="/replay" className="px-4 py-1.5 rounded-[4px] bg-[#FF1801] text-[#05070A] font-label text-xs font-bold uppercase">
+            Replay
+          </Link>
+        </div>
+      </div>
+
       <div className="max-w-7xl mx-auto">
         {/* Workstation Header */}
         <ReplayHeader
@@ -278,6 +300,21 @@ export default function ReplayPage() {
           loadingSession={loadingSession}
           sessionError={sessionError}
         />
+
+        {/* Loading Session Skeleton */}
+        {loadingSession && (
+          <div className="space-y-4 my-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2">
+                <SkeletonCircuitMap height="h-[420px]" />
+              </div>
+              <div className="lg:col-span-1">
+                <SkeletonTimingTower rows={10} />
+              </div>
+            </div>
+            <SkeletonChartPanel height="h-[180px]" variant="line" />
+          </div>
+        )}
 
         {/* Initial Empty State / Instructions */}
         {!sessionData && !loadingSession && !sessionError && (

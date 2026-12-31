@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { fetchAllPaged, API_BASE } from '../utils/api';
+import { Skeleton, SkeletonStat, SkeletonStandingsTable } from '../components/ui/Skeleton';
 
 interface Circuit {
   circuitId: string;
@@ -187,7 +188,14 @@ export default function ComparePage() {
         </div>
         
         {loadingIndex ? (
-          <div id="circStatus" className="loading">Loading the driver and circuit indexes…</div>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <Skeleton className="h-10 md:col-span-2" />
+              <Skeleton className="h-10" />
+              <Skeleton className="h-10" />
+            </div>
+            <SkeletonStandingsTable rows={5} />
+          </div>
         ) : indexError ? (
           <div className="err">{indexError}</div>
         ) : (
@@ -239,7 +247,18 @@ export default function ComparePage() {
             </div>
 
             {loadingCompare && (
-              <div id="circStatus" className="loading">Pulling both drivers&apos; full record at this circuit…</div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+                {[0, 1].map((i) => (
+                  <div key={i} className="bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 space-y-3">
+                    <Skeleton className="h-5 w-40" />
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <SkeletonStat />
+                      <SkeletonStat />
+                      <SkeletonStat />
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
             
             {compareError && (

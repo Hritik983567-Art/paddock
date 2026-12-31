@@ -16,16 +16,16 @@ This document serves as the primary technical cheat sheet for working on **Paddo
 ## 🛠️ Common Commands
 
 ```bash
-# Start local development server (Turbopack)
+# Start local development server (webpack)
 npm run dev
 
 # Run TypeScript compilation check (strict zero-error policy)
 npx tsc --noEmit
 
-# Production build check
+# Production build check (38/38 routes)
 npm run build
 
-# Run Vitest automated test suites (68 tests across 10 suites)
+# Run Vitest automated test suites (199 tests across 18 suites)
 npm test
 
 # Linting
@@ -36,24 +36,26 @@ npm run lint
 
 ## 🏗️ Architecture & Technology Stack
 
-- **Framework**: Next.js 16 (App Router with Turbopack) & React 19
+- **Framework**: Next.js 16.2.10 (App Router, `--webpack`) & React 19.2.4
 - **Language**: TypeScript 5 (Strict mode)
-- **Styling**: Tailwind CSS & CSS Variables (`app/globals.css`), Vanilla CSS for micro-interactions
+- **Styling**: Tailwind CSS v4 & CSS Variables (`app/globals.css`). Use suffix `!` (`absolute!`) or inline `style` — never v3 prefix `!` utilities.
+- **Motion & Loading**: Native zero-dependency Paddock Hybrid Motion System (`app/components/ui/Motion.tsx`, `app/components/ui/Toast.tsx`) and Global Skeleton Shader System (`app/components/ui/Skeleton.tsx`).
 - **Authentication**: Supabase Auth (PKCE flow, Email & Password with confirmation gate, Google OAuth 2.0 PKCE)
 - **Session Security**: Server-side Web Crypto HS256 (`app/lib/jwt.ts`) with `HttpOnly; Secure; SameSite=Lax` cookies (`paddock_auth_token`)
-- **Telemetry Data Engine**: FastF1 Python timing & coordinate integration, cached community API proxy (`/api/f1/[...path]`)
-- **Canvas Engines**: 
+- **Telemetry & Data**: OpenF1/Jolpica API integrations, FastF1 GPS downsampled tracks (`app/lib/tracksRegistry.ts`), batched RSS/OG news extractor (`app/api/news/route.ts`), Python 3.10 + LightGBM predictor (`models/predictor/v1.0.0/`).
+- **Canvas Engines**:
   - 60fps GPU-accelerated race replay engine (`CircuitReplay.tsx`)
   - 2D SVG vector circuit geometry & telemetry map (`CircuitMap.tsx` & `circuitTransform.ts`)
+  - Note: `app/lib/circuitMesh.ts` defines a `three` helper but is not yet mounted in a WebGL `<canvas>` viewer on `/gallery`.
 
 ---
 
 ## 🗺️ Circuit Telemetry & Canvas Geometry Guidelines
 
 ### 1. 78-Circuit Coverage & Physics Calibration
-- Paddock supports **78 Formula 1 circuits** (25 modern calendar tracks and 53 historic heritage venues) spanning **4,348 corners**.
-- Every corner contains verified physics telemetry: entry, apex, and exit speeds (km/h), typical gear, braking intensity / G-force, DRS activation, and overtaking dynamics.
-- Track metadata is registered in `TRACKS_REGISTRY` (`app/lib/circuitTransform.ts`) and `public/data/circuits/2024/*.json`.
+- Paddock supports **78 Formula 1 circuits** (26 modern calendar IDs in `CALENDAR_CIRCUITS_IDS` and 52 historic/heritage venues) with **386 core corner gallery entries**.
+- Every corner contains verified physics telemetry where available: entry, apex, and exit speeds (km/h), typical gear, braking intensity / G-force, DRS activation, and overtaking dynamics.
+- Track metadata is registered in `TRACKS_REGISTRY` (`app/lib/tracksRegistry.ts`) and `public/data/circuits/2026/*.json`. All 9 former synthetic placeholder paths have been replaced with FastF1 GPS coordinates.
 
 ### 2. Coordinate Transformation & Orientation Rules
 - **Canonical Geographic Orientation Fidelity & Opt-In Auto-Settle**: In `computeTransformBounds` (`circuitTransform.ts`), circuits preserve their authentic broadcast track orientation. Auto-settle is strictly opt-in (`autoSettle: false` default) to prevent tracks from being tilted 90° sideways.
@@ -89,7 +91,7 @@ npm run lint
 - **Strict Gating**: Forecasts are strictly calculated after Saturday Qualifying has concluded. Before qualifying completes, render the countdown lockout state (`QualifyingGridInProgress` / `PreSessionGating`).
 - **Feature Pipeline & Calibration**: 16 engineered features combining qualifying delta, rolling form, 2026 constructor aero index, and circuit-specific track DNA. Consensus probabilities are strictly normalized to sum to 100.0%.
 - **Immutable Accuracy Audit Ledger**: Persists SHA-256 hashed predictions to Supabase (`race_predictions_audit`) and verifies against official Jolpica race results upon session conclusion.
-- **2026 Calibrated Driver Roster**: Accounts for active seat changes (Hamilton at Ferrari, Sainz at Williams, Antonelli at Mercedes, Bortoleto/Hülkenberg at Sauber/Audi).
+- **Confirmed 2027 Driver Roster**: 11 teams and 22 drivers (Audi `#27` Hülkenberg / `#5` Bortoleto, Cadillac `#11` Pérez / `#77` Bottas, Haas `#87` Bearman / `#50` Rafael Câmara, Racing Bulls `#30` Lawson / `#41` Lindblad, Red Bull `#3` Verstappen / `#6` Hadjar, Ferrari Hamilton / Leclerc, Williams Sainz / Albon, Mercedes Russell / Antonelli, McLaren Norris / Piastri, Alpine Gasly / Colapinto, Aston Martin Alonso / Stroll).
 
 ---
 
@@ -122,5 +124,5 @@ For in-depth architectural and engineering specifications, refer to:
 - `docs/06_API_SPECIFICATION.md`: Endpoints Reference & Status Codes
 - `docs/07_UI_UX_SPECIFICATION.md`: UI/UX Design System & Canvas Rules
 - `docs/08_SECURITY.md`: Auth Architecture, PKCE, CSP & Threat Mitigation
-- `docs/09_TESTING_STRATEGY.md`: Test Suites, Benchmarks & Validation (68 tests across 10 suites)
+- `docs/09_TESTING_STRATEGY.md`: Test Suites, Benchmarks & Validation (199 tests across 18 Vitest suites + Playwright config)
 - `docs/10_DEPLOYMENT.md`: Environment Matrix, Vercel & CI/CD Ops

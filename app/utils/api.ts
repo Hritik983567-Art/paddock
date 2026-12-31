@@ -1,9 +1,11 @@
 export const API_BASE = 'https://api.jolpi.ca/ergast/f1';
 
-export const ALL_F1_SEASONS: string[] = Array.from(
-  { length: 2026 - 1950 + 1 },
-  (_, i) => String(2026 - i)
-);
+export function buildF1Seasons(maxYear: number = Math.max(2027, new Date().getFullYear())): string[] {
+  const top = Math.max(2027, maxYear);
+  return Array.from({ length: top - 1950 + 1 }, (_, i) => String(top - i));
+}
+
+export const ALL_F1_SEASONS: string[] = buildF1Seasons(Math.max(2027, new Date().getFullYear()));
 
 export const TEAM_COLORS: Record<string, string> = {
     red_bull: '#3671C6', ferrari: '#E8002D', mercedes: '#27F4D2', mclaren: '#FF8000',

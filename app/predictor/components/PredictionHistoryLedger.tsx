@@ -5,6 +5,7 @@ import {
   getHistoricalAccuracyLedger,
   RaceAccuracyAudit,
 } from "../../lib/raceResultsService";
+import { InteractiveCard, ProgressRing, RollingCounter } from "../../components/ui/Motion";
 
 interface PredictionHistoryLedgerProps {
   onSelectRound: (season: string, round: string) => void;
@@ -49,7 +50,8 @@ export default function PredictionHistoryLedger({
   return (
     <section
       aria-label="Prediction History and Accuracy Ledger"
-      className="relative z-10 stitch-card-machined rounded-2xl p-5 sm:p-7 mb-8 shadow-2xl"
+      style={{ "--pk-stagger-idx": 2 } as React.CSSProperties}
+      className="pk-stagger relative z-10 stitch-card-machined rounded-2xl p-5 sm:p-7 mb-8 shadow-2xl"
     >
       {/* Header Strip */}
       <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-4 text-[10px] font-mono tracking-wider text-slate-400">
@@ -86,33 +88,57 @@ export default function PredictionHistoryLedger({
 
         {/* Global Performance Calibration Badges */}
         <div className="flex items-center gap-3">
-          <div className="bg-[#101722] border border-white/10 rounded-xl px-4 py-2.5 text-center min-w-[110px] shadow-md">
-            <span className="text-[10px] font-mono uppercase text-slate-400 block font-semibold">
-              Top-1 Accuracy
-            </span>
-            <span className="text-base sm:text-xl font-black text-[#00FF9C] font-mono tracking-tight drop-shadow-[0_0_8px_rgba(0,255,156,0.3)]">
-              {totalVerified > 0 ? `${top1AccuracyPct}%` : "—"}
-            </span>
-            <span className="text-[10px] font-mono text-slate-500 block">
-              {totalVerified > 0
-                ? `(${winnerHits}/${totalVerified} Hits)`
-                : "(Round 20 Origin)"}
-            </span>
-          </div>
+          <InteractiveCard
+            spotlight
+            className="pk-card-hover bg-[#101722] border border-white/10 rounded-xl px-4 py-2.5 flex items-center gap-3 min-w-[140px] shadow-md"
+          >
+            <ProgressRing
+              value={totalVerified > 0 ? top1AccuracyPct : null}
+              max={100}
+              size={44}
+              strokeWidth={4}
+              color="#00FF9C"
+            />
+            <div className="relative z-10 text-left">
+              <span className="text-[10px] font-mono uppercase text-slate-400 block font-semibold">
+                Top-1 Accuracy
+              </span>
+              <span className="text-base font-black text-[#00FF9C] font-mono tracking-tight">
+                <RollingCounter value={totalVerified > 0 ? top1AccuracyPct : null} suffix="%" />
+              </span>
+              <span className="text-[10px] font-mono text-slate-500 block">
+                {totalVerified > 0
+                  ? `${winnerHits}/${totalVerified} Hits`
+                  : "Awaiting results"}
+              </span>
+            </div>
+          </InteractiveCard>
 
-          <div className="bg-[#101722] border border-white/10 rounded-xl px-4 py-2.5 text-center min-w-[110px] shadow-md">
-            <span className="text-[10px] font-mono uppercase text-slate-400 block font-semibold">
-              Podium Coverage
-            </span>
-            <span className="text-base sm:text-xl font-black text-[#00F0FF] font-mono tracking-tight drop-shadow-[0_0_8px_rgba(0,240,255,0.3)]">
-              {totalVerified > 0 ? `${top3AccuracyPct}%` : "—"}
-            </span>
-            <span className="text-[10px] font-mono text-slate-500 block">
-              {totalVerified > 0
-                ? `(${podiumHits}/${totalVerified} in Top-3)`
-                : "(Round 20 Origin)"}
-            </span>
-          </div>
+          <InteractiveCard
+            spotlight
+            className="pk-card-hover bg-[#101722] border border-white/10 rounded-xl px-4 py-2.5 flex items-center gap-3 min-w-[140px] shadow-md"
+          >
+            <ProgressRing
+              value={totalVerified > 0 ? top3AccuracyPct : null}
+              max={100}
+              size={44}
+              strokeWidth={4}
+              color="#00F0FF"
+            />
+            <div className="relative z-10 text-left">
+              <span className="text-[10px] font-mono uppercase text-slate-400 block font-semibold">
+                Podium Coverage
+              </span>
+              <span className="text-base font-black text-[#00F0FF] font-mono tracking-tight">
+                <RollingCounter value={totalVerified > 0 ? top3AccuracyPct : null} suffix="%" />
+              </span>
+              <span className="text-[10px] font-mono text-slate-500 block">
+                {totalVerified > 0
+                  ? `${podiumHits}/${totalVerified} in Top-3`
+                  : "Awaiting results"}
+              </span>
+            </div>
+          </InteractiveCard>
 
           {isViewingHistory && (
             <button
@@ -138,7 +164,7 @@ export default function PredictionHistoryLedger({
             </p>
           </div>
         ) : (
-          completedRaces.map((race: RaceAccuracyAudit) => {
+          completedRaces.map((race: RaceAccuracyAudit, rowIdx: number) => {
             const isCurrentSelected =
               isViewingHistory &&
               selectedRound === race.round &&
@@ -147,7 +173,8 @@ export default function PredictionHistoryLedger({
           return (
             <div
               key={`${race.season}_${race.round}`}
-              className={`p-4 rounded-xl border transition-all ${
+              style={{ "--pk-row-idx": Math.min(rowIdx, 12) } as React.CSSProperties}
+              className={`pk-row-enter pk-card-hover p-4 rounded-xl border transition-all ${
                 isCurrentSelected
                   ? "bg-[#15202E] border-[#00F0FF] ring-1 ring-[#00F0FF]/50 shadow-[0_0_20px_rgba(0,240,255,0.2)]"
                   : "bg-[#101722] hover:bg-[#141C29] border-white/10"

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSeason } from '../contexts/SeasonContext';
 import { getJSON, API_BASE, ALL_F1_SEASONS } from '../utils/api';
+import { Skeleton, SkeletonCard } from '../components/ui/Skeleton';
 
 interface Race {
   round: string;
@@ -44,8 +45,8 @@ interface RoundData {
 }
 
 export default function SchedulePage() {
-  const { selectedSeason, setSelectedSeason } = useSeason();
-  const seasons = ALL_F1_SEASONS;
+  const { selectedSeason, setSelectedSeason, availableSeasons } = useSeason();
+  const seasons = availableSeasons;
 
   const [races, setRaces] = useState<Race[]>([]);
   const [filterMode, setFilterMode] = useState<'all' | 'upcoming' | 'completed'>('all');
@@ -248,12 +249,23 @@ export default function SchedulePage() {
 
         {/* LOADING STATE */}
         {loading && (
-          <div className="stitch-card-machined rounded-2xl p-12 text-center shadow-2xl font-mono">
-            <span className="w-9 h-9 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin inline-block mb-3 shadow-[0_0_16px_rgba(0,240,255,0.3)]" />
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center justify-center gap-2">
-              <span className="stitch-live-dot" />
-              <span>SYNCING FIA GRAND PRIX CALENDAR…</span>
-            </h2>
+          <div role="status" aria-label="Loading season calendar" className="space-y-3">
+            <span className="sr-only">Syncing FIA Grand Prix calendar…</span>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <SkeletonCard key={i} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="w-10 h-10 shrink-0" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-48" />
+                    <Skeleton className="h-3 w-64 max-w-full" subtle />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-6 w-20" subtle />
+                  <Skeleton className="h-8 w-24" />
+                </div>
+              </SkeletonCard>
+            ))}
           </div>
         )}
 

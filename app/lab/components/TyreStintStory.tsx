@@ -5,6 +5,7 @@ import { PitStopItem, DriverResultItem, LapRecord } from '../types';
 import { calculateStintWearSlope, qualifyStintCompound } from '../utils/lapProcessing';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
+import { SkeletonStandingsTable } from '../../components/ui/Skeleton';
 import { getTeamColor } from '../../utils/api';
 import {
   CIRCUIT_PIRELLI_ALLOCATIONS,
@@ -454,9 +455,7 @@ export const TyreStintStory: React.FC<TyreStintStoryProps> = ({
         </div>
 
         {isLoading ? (
-          <div className="py-8 text-center font-mono text-xs text-amber-400 animate-pulse">
-            Analyzing stint wear and pit stop chronology...
-          </div>
+          <SkeletonStandingsTable rows={8} showProgressBar={false} compact />
         ) : (
           <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">

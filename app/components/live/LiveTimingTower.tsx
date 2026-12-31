@@ -59,7 +59,14 @@ export const LiveTimingTower: React.FC<LiveTimingTowerProps> = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60 font-semibold">
-            {drivers.map(d => {
+            {drivers.length === 0 && (
+              <tr>
+                <td colSpan={11} className="py-8 text-center text-slate-400 font-normal">
+                  No live timing data streaming. Real-time positions activate during official track sessions.
+                </td>
+              </tr>
+            )}
+            {drivers.map((d, rowIdx) => {
               const isSelected = selectedDriverNumber === d.number;
               const teamColor = getTeamColor(d.teamId);
               const tyreMeta = getCompoundMeta(d.tyre);
@@ -68,7 +75,8 @@ export const LiveTimingTower: React.FC<LiveTimingTowerProps> = ({
                 <tr
                   key={d.number}
                   onClick={() => onSelectDriver(d.number)}
-                  className={`transition-colors cursor-pointer hover:bg-slate-800/40 ${
+                  style={{ '--pk-row-idx': Math.min(rowIdx, 14) } as React.CSSProperties}
+                  className={`pk-row-enter transition-colors duration-300 cursor-pointer hover:bg-slate-800/40 ${
                     isSelected ? 'bg-cyan-950/40 border-l-4 border-cyan-400' : ''
                   }`}
                 >
@@ -149,19 +157,23 @@ export const LiveTimingTower: React.FC<LiveTimingTowerProps> = ({
 
                   {/* Tyre Compound Badge */}
                   <td className="py-2.5 px-3 text-center">
-                    <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-black border ${tyreMeta.bg} ${tyreMeta.text} ${tyreMeta.border}`}>
-                      {tyreMeta.name.toUpperCase()}
-                    </span>
+                    {d.tyre && d.tyre !== 'UNKNOWN' ? (
+                      <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-black border ${tyreMeta.bg} ${tyreMeta.text} ${tyreMeta.border}`}>
+                        {tyreMeta.name.toUpperCase()}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">—</span>
+                    )}
                   </td>
 
                   {/* Tyre Age */}
                   <td className="py-2.5 px-3 text-center font-mono text-slate-300">
-                    {d.tyreAge} L
+                    {d.tyreAge !== null && d.tyreAge !== undefined ? `${d.tyreAge} L` : '—'}
                   </td>
 
                   {/* Pit Stop Count */}
                   <td className="py-2.5 px-3 text-center font-mono font-bold text-white">
-                    {d.pitStops ?? 0}
+                    {d.pitStops !== null && d.pitStops !== undefined ? d.pitStops : '—'}
                   </td>
 
                   {/* Status Indicator */}

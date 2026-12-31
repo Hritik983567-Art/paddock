@@ -195,6 +195,16 @@ const DRIVER_ALIASES: Record<string, string> = {
   ayumu_iwasa: 'iwasa',
   ayumuiwasa: 'iwasa',
 
+  // Arvid Lindblad (2027 Racing Bulls)
+  arvid_lindblad: 'lindblad',
+  arvidlindblad: 'lindblad',
+  lindblad: 'lindblad',
+
+  // Rafael Câmara (2027 Haas)
+  rafael_camara: 'camara',
+  rafaelcamara: 'camara',
+  camara: 'camara',
+
   // Theo Pourchaire
   theo_pourchaire: 'pourchaire',
   theopourchaire: 'pourchaire',
@@ -290,7 +300,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     wikimediaHeadshot: 'https://upload.wikimedia.org/wikipedia/commons/1/18/Lewis_Hamilton_2022_Pre-season_testing_1.jpg',
     teamsByYear: [
       { 
-        startYear: 2025, endYear: 2026, teamId: 'ferrari', teamName: 'Scuderia Ferrari HP',
+        startYear: 2025, endYear: 2027, teamId: 'ferrari', teamName: 'Scuderia Ferrari HP',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LEWHAM01_Lewis_Hamilton/lewham01.png'
       },
       { 
@@ -322,14 +332,14 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
   verstappen: {
     name: 'Max Verstappen',
     code: 'VER',
-    number: '1',
+    number: '3',
     nationality: 'Dutch',
     flag: '🇳🇱',
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/M/MAXVER01_Max_Verstappen/maxver01.png',
     wikimediaHeadshot: 'https://upload.wikimedia.org/wikipedia/commons/c/ca/Max_Verstappen_2015_Malaysia_FP1.jpg',
     teamsByYear: [
       { 
-        startYear: 2024, endYear: 2026, teamId: 'red_bull', teamName: 'Oracle Red Bull Racing',
+        startYear: 2024, endYear: 2027, teamId: 'red_bull', teamName: 'Oracle Red Bull Racing',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/M/MAXVER01_Max_Verstappen/maxver01.png'
       },
       { 
@@ -360,7 +370,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/C/CHALEC01_Charles_Leclerc/chalec01.png',
     teamsByYear: [
       { 
-        startYear: 2025, endYear: 2026, teamId: 'ferrari', teamName: 'Scuderia Ferrari HP',
+        startYear: 2025, endYear: 2027, teamId: 'ferrari', teamName: 'Scuderia Ferrari HP',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/C/CHALEC01_Charles_Leclerc/chalec01.png'
       },
       { 
@@ -386,7 +396,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png',
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png',
     teamsByYear: [
-      { startYear: 2024, endYear: 2026, teamId: 'mclaren', teamName: 'McLaren Formula 1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png' },
+      { startYear: 2024, endYear: 2027, teamId: 'mclaren', teamName: 'McLaren Formula 1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png' },
       { startYear: 2021, endYear: 2023, teamId: 'mclaren', teamName: 'McLaren Formula 1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png' },
       { startYear: 2019, endYear: 2020, teamId: 'mclaren', teamName: 'McLaren F1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png' }
     ]
@@ -400,7 +410,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/O/OSCPIA01_Oscar_Piastri/oscpia01.png',
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/O/OSCPIA01_Oscar_Piastri/oscpia01.png',
     teamsByYear: [
-      { startYear: 2023, endYear: 2026, teamId: 'mclaren', teamName: 'McLaren Formula 1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/O/OSCPIA01_Oscar_Piastri/oscpia01.png' }
+      { startYear: 2023, endYear: 2027, teamId: 'mclaren', teamName: 'McLaren Formula 1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/O/OSCPIA01_Oscar_Piastri/oscpia01.png' }
     ]
   },
   russell: {
@@ -413,7 +423,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/G/GEORUS01_George_Russell/georus01.png',
     teamsByYear: [
       { 
-        startYear: 2022, endYear: 2026, teamId: 'mercedes', teamName: 'Mercedes-AMG PETRONAS F1 Team',
+        startYear: 2022, endYear: 2027, teamId: 'mercedes', teamName: 'Mercedes-AMG PETRONAS F1 Team',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/G/GEORUS01_George_Russell/georus01.png'
       },
       { 
@@ -430,7 +440,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     flag: '🇮🇹',
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/K/KIMANT01_Kimi_Antonelli/kimant01.png',
     teamsByYear: [
-      { startYear: 2025, endYear: 2026, teamId: 'mercedes', teamName: 'Mercedes-AMG PETRONAS F1 Team' }
+      { startYear: 2025, endYear: 2027, teamId: 'mercedes', teamName: 'Mercedes-AMG PETRONAS F1 Team' }
     ]
   },
   sainz: {
@@ -443,7 +453,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/C/CARSAI01_Carlos_Sainz/carsai01.png',
     teamsByYear: [
       { 
-        startYear: 2025, endYear: 2026, teamId: 'williams', teamName: 'Williams Racing',
+        startYear: 2025, endYear: 2027, teamId: 'williams', teamName: 'Williams Racing',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/C/CARSAI01_Carlos_Sainz/carsai01.png'
       },
       { 
@@ -473,7 +483,8 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png',
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png',
     teamsByYear: [
-      { startYear: 2021, endYear: 2026, teamId: 'red_bull', teamName: 'Oracle Red Bull Racing', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png' },
+      { startYear: 2026, endYear: 2027, teamId: 'cadillac', teamName: 'Cadillac F1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png' },
+      { startYear: 2021, endYear: 2024, teamId: 'red_bull', teamName: 'Oracle Red Bull Racing', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png' },
       { startYear: 2014, endYear: 2020, teamId: 'force_india', teamName: 'Racing Point / Force India', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png' }
     ]
   },
@@ -487,7 +498,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     wikimediaHeadshot: 'https://upload.wikimedia.org/wikipedia/commons/9/97/Alonso-68_%2824710447098%29.jpg',
     teamsByYear: [
       { 
-        startYear: 2023, endYear: 2026, teamId: 'aston_martin', teamName: 'Aston Martin Aramco F1 Team',
+        startYear: 2023, endYear: 2027, teamId: 'aston_martin', teamName: 'Aston Martin Aramco F1 Team',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/F/FERALO01_Fernando_Alonso/feralo01.png'
       },
       { 
@@ -525,7 +536,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png',
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png',
     teamsByYear: [
-      { startYear: 2023, endYear: 2026, teamId: 'alpine', teamName: 'BWT Alpine F1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png' },
+      { startYear: 2023, endYear: 2027, teamId: 'alpine', teamName: 'BWT Alpine F1 Team', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png' },
       { startYear: 2020, endYear: 2022, teamId: 'alphatauri', teamName: 'Scuderia AlphaTauri', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png' }
     ]
   },
@@ -557,7 +568,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANSTR01_Lance_Stroll/lanstr01.png',
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANSTR01_Lance_Stroll/lanstr01.png',
     teamsByYear: [
-      { startYear: 2021, endYear: 2026, teamId: 'aston_martin', teamName: 'Aston Martin Aramco F1 Team' }
+      { startYear: 2021, endYear: 2027, teamId: 'aston_martin', teamName: 'Aston Martin Aramco F1 Team' }
     ]
   },
   tsunoda: {
@@ -582,7 +593,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/A/ALEALB01_Alexander_Albon/alealb01.png',
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/A/ALEALB01_Alexander_Albon/alealb01.png',
     teamsByYear: [
-      { startYear: 2022, endYear: 2026, teamId: 'williams', teamName: 'Williams Racing', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/A/ALEALB01_Alexander_Albon/alealb01.png' }
+      { startYear: 2022, endYear: 2027, teamId: 'williams', teamName: 'Williams Racing', headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/A/ALEALB01_Alexander_Albon/alealb01.png' }
     ]
   },
   hulkenberg: {
@@ -595,7 +606,11 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/N/NICHUL01_Nico_Hulkenberg/nichul01.png',
     teamsByYear: [
       { 
-        startYear: 2025, endYear: 2026, teamId: 'sauber', teamName: 'Stake F1 Team Kick Sauber / Audi',
+        startYear: 2026, endYear: 2027, teamId: 'audi', teamName: 'Audi F1 Team',
+        headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/N/NICHUL01_Nico_Hulkenberg/nichul01.png'
+      },
+      { 
+        startYear: 2025, endYear: 2025, teamId: 'sauber', teamName: 'Stake F1 Team Kick Sauber',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/N/NICHUL01_Nico_Hulkenberg/nichul01.png'
       },
       { 
@@ -614,7 +629,11 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     wikimediaHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/V/VALBOT01_Valtteri_Bottas/valbot01.png',
     teamsByYear: [
       { 
-        startYear: 2022, endYear: 2026, teamId: 'sauber', teamName: 'Stake F1 Team Kick Sauber',
+        startYear: 2026, endYear: 2027, teamId: 'cadillac', teamName: 'Cadillac F1 Team',
+        headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/V/VALBOT01_Valtteri_Bottas/valbot01.png'
+      },
+      { 
+        startYear: 2022, endYear: 2024, teamId: 'sauber', teamName: 'Stake F1 Team Kick Sauber',
         headshotUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/V/VALBOT01_Valtteri_Bottas/valbot01.png'
       },
       { 
@@ -678,7 +697,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     flag: '🇳🇿',
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LIALAW01_Liam_Lawson/lialaw01.png',
     teamsByYear: [
-      { startYear: 2024, endYear: 2026, teamId: 'rb', teamName: 'Visa Cash App RB F1 Team' }
+      { startYear: 2024, endYear: 2027, teamId: 'rb', teamName: 'Visa Cash App Racing Bulls' }
     ]
   },
   bearman: {
@@ -689,7 +708,7 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     flag: '🇬🇧',
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/O/OLIBEA01_Oliver_Bearman/olibea01.png',
     teamsByYear: [
-      { startYear: 2025, endYear: 2026, teamId: 'haas', teamName: 'MoneyGram Haas F1 Team' }
+      { startYear: 2025, endYear: 2027, teamId: 'haas', teamName: 'MoneyGram Haas F1 Team' }
     ]
   },
   doohan: {
@@ -711,7 +730,8 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     flag: '🇫🇷',
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/I/ISAHAD01_Isack_Hadjar/isahad01.png',
     teamsByYear: [
-      { startYear: 2025, endYear: 2026, teamId: 'red_bull', teamName: 'Oracle Red Bull Racing' }
+      { startYear: 2026, endYear: 2027, teamId: 'red_bull', teamName: 'Oracle Red Bull Racing' },
+      { startYear: 2025, endYear: 2025, teamId: 'rb', teamName: 'Visa Cash App Racing Bulls' }
     ]
   },
   bortoleto: {
@@ -722,7 +742,8 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     flag: '🇧🇷',
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/G/GABBOR01_Gabriel_Bortoleto/gabbor01.png',
     teamsByYear: [
-      { startYear: 2025, endYear: 2026, teamId: 'sauber', teamName: 'Stake F1 Team Kick Sauber / Audi' }
+      { startYear: 2026, endYear: 2027, teamId: 'audi', teamName: 'Audi F1 Team' },
+      { startYear: 2025, endYear: 2025, teamId: 'sauber', teamName: 'Stake F1 Team Kick Sauber' }
     ]
   },
   colapinto: {
@@ -733,7 +754,30 @@ const DRIVER_DATABASE: Record<string, DriverMasterData> = {
     flag: '🇦🇷',
     officialHeadshot: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/F/FRACOL01_Franco_Colapinto/fracol01.png',
     teamsByYear: [
-      { startYear: 2024, endYear: 2025, teamId: 'williams', teamName: 'Williams Racing' }
+      { startYear: 2025, endYear: 2027, teamId: 'alpine', teamName: 'BWT Alpine F1 Team' },
+      { startYear: 2024, endYear: 2024, teamId: 'williams', teamName: 'Williams Racing' }
+    ]
+  },
+  lindblad: {
+    name: 'Arvid Lindblad',
+    code: 'LIN',
+    number: '41',
+    nationality: 'British',
+    flag: '🇬🇧',
+    officialHeadshot: '',
+    teamsByYear: [
+      { startYear: 2026, endYear: 2027, teamId: 'rb', teamName: 'Visa Cash App Racing Bulls' }
+    ]
+  },
+  camara: {
+    name: 'Rafael Câmara',
+    code: 'CAM',
+    number: '50',
+    nationality: 'Brazilian',
+    flag: '🇧🇷',
+    officialHeadshot: '',
+    teamsByYear: [
+      { startYear: 2026, endYear: 2027, teamId: 'haas', teamName: 'MoneyGram Haas F1 Team' }
     ]
   },
   sargeant: {
@@ -973,6 +1017,8 @@ const TEAM_WALLPAPERS: Record<string, string> = {
   williams: '/images/williams-bg.png',
   rb: '/images/racingbulls-bg.png',
   sauber: '/images/sauber-bg.png',
+  audi: '/images/sauber-bg.png',
+  cadillac: '/images/checkered-bg.png',
   haas: '/images/haas-bg.png',
   default: '/images/checkered-bg.png'
 };
@@ -983,7 +1029,7 @@ const TEAM_WALLPAPERS: Record<string, string> = {
  */
 export function getDriverMediaProfile(
   driverId: string,
-  season: string = '2026',
+  season: string = '2027',
   apiConstructor?: { constructorId: string; name: string } | null
 ): DriverMediaProfile {
   const normId = (driverId || '').toLowerCase().replace(/[^a-z0-9]/g, '');

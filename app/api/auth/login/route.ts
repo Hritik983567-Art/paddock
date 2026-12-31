@@ -16,11 +16,35 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const { username, email, password, remember, isDevBypass } = body;
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return NextResponse.json(
+          { success: false, message: 'Invalid request body. Expected JSON object.' },
+          { status: 400 }
+        );
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { success: false, message: 'Malformed JSON request body.' },
+        { status: 400 }
+      );
+    }
+
+    const { username, email, password, remember, isDevBypass } = body as {
+      username?: string;
+      email?: string;
+      password?: string;
+      remember?: boolean;
+      isDevBypass?: boolean;
+    };
     const host = request.headers.get('host') || '';
+    const devBypassEnabled = process.env.ENABLE_DEV_AUTH_BYPASS === 'true';
     const isLocalhost =
       process.env.NODE_ENV === 'development' &&
+      devBypassEnabled &&
       (host.includes('localhost') || host.includes('127.0.0.1'));
 
     const targetEmail = (email || username || (isDevBypass ? 'engineer@paddock.racing' : '')).trim();
@@ -45,12 +69,16 @@ export async function POST(request: Request) {
     // 3. Authenticate against Supabase Auth (with local dev fallback)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    let resolvedName = targetEmail.includes('@') ? targetEmail.split('@')[0] : targetEmail;
+    let resolvedTeam = 'Scuderia Ferrari / Paddock Pit-Wall';
+    let resolvedPicture: string | undefined;
+    let resolvedUid: string | undefined;
 
     if (!isDevCredential && supabaseUrl && supabaseAnonKey && !supabaseUrl.includes('placeholder')) {
       const supabaseServer = createClient(supabaseUrl, supabaseAnonKey);
       const { data, error } = await supabaseServer.auth.signInWithPassword({
         email: targetEmail,
-        password: password,
+        password: password || '',
       });
 
       if (error) {
@@ -68,6 +96,12 @@ export async function POST(request: Request) {
           { success: false, message: 'Session failed to initiate with Supabase Auth.' },
           { status: 401 }
         );
+      } else {
+        const meta = data.user.user_metadata || {};
+        resolvedUid = data.user.id;
+        resolvedName = meta.full_name || meta.name || resolvedName;
+        resolvedTeam = meta.team || resolvedTeam;
+        resolvedPicture = meta.avatar_url || meta.picture;
       }
     }
 
@@ -76,10 +110,13 @@ export async function POST(request: Request) {
     const expTime = now + (durationDays * 24 * 60 * 60);
 
     const payload = {
-      sub: targetEmail,
+      sub: resolvedUid || targetEmail,
+      uid: resolvedUid,
+      name: resolvedName,
       email: targetEmail,
+      picture: resolvedPicture,
       role: targetEmail.toLowerCase().includes('admin') ? 'Chief Race Engineer' : 'Telemetry Analyst',
-      team: 'Scuderia Ferrari / Paddock Pit-Wall',
+      team: resolvedTeam,
       iat: now,
       exp: expTime
     };
@@ -90,11 +127,13 @@ export async function POST(request: Request) {
       success: true,
       token,
       user: {
+        id: resolvedUid,
         username: targetEmail,
-        name: targetEmail.includes('@') ? targetEmail.split('@')[0] : targetEmail,
+        name: resolvedName,
         email: targetEmail,
         role: payload.role,
         team: payload.team,
+        picture: resolvedPicture,
         expiresAt: payload.exp
       }
     });

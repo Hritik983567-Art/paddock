@@ -30,6 +30,8 @@ async function handleVerification(request: Request, tokenInput?: string) {
       authenticated: true,
       user: {
         username: payload.sub || payload.email || payload.name,
+        name: payload.name || payload.email || payload.sub,
+        email: payload.email || (typeof payload.sub === 'string' && payload.sub.includes('@') ? payload.sub : undefined),
         role: payload.role,
         team: payload.team,
         picture: payload.picture

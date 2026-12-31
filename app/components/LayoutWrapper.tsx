@@ -3,283 +3,499 @@
 import React from 'react';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { SeasonProvider, useSeason } from '../contexts/SeasonContext';
-import { ThemeProvider, useTheme, F1Theme } from '../contexts/ThemeContext';
 import AuthGate from './AuthGate';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-
 import OfflineState from './states/OfflineState';
-import { getAvatarPreset } from '../lib/avatarPresets';
-import ConstructorLogo from './ConstructorLogo';
+import { Icon } from './ui/Icon';
+import { SkeletonAppShell } from './ui/Skeleton';
+import { PageTransition, OriginMenu, useGlideIndicator } from './ui/Motion';
+import { ToastProvider } from './ui/Toast';
 
 export default function LayoutWrapper({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <ThemeProvider>
-        <SeasonProvider>
+      <SeasonProvider>
+        <ToastProvider>
           <DashboardLayout>{children}</DashboardLayout>
-        </SeasonProvider>
-      </ThemeProvider>
+        </ToastProvider>
+      </SeasonProvider>
     </AuthProvider>
   );
 }
 
+interface NavItem {
+  name: string;
+  shortName: string;
+  path: string;
+  icon: string;
+  matchPaths: string[];
+}
+
+const PRIMARY_NAV: NavItem[] = [
+  { name: 'Home', shortName: 'Home', path: '/', icon: 'home', matchPaths: ['/'] },
+  {
+    name: 'Race Centre',
+    shortName: 'Race',
+    path: '/standings',
+    icon: 'calendar_month',
+    matchPaths: ['/standings', '/schedule', '/drivers', '/tracker'],
+  },
+  {
+    name: 'Live & Replay',
+    shortName: 'Live',
+    path: '/live',
+    icon: 'sensors',
+    matchPaths: ['/live', '/replay'],
+  },
+  {
+    name: 'Analytics',
+    shortName: 'Analytics',
+    path: '/lab',
+    icon: 'monitoring',
+    matchPaths: ['/lab', '/teammates'],
+  },
+  {
+    name: 'Predictor',
+    shortName: 'Predictor',
+    path: '/predictor',
+    icon: 'auto_graph',
+    matchPaths: ['/predictor'],
+  },
+  {
+    name: 'News',
+    shortName: 'News',
+    path: '/news',
+    icon: 'newspaper',
+    matchPaths: ['/news'],
+  },
+  {
+    name: 'Explore',
+    shortName: 'Explore',
+    path: '/gallery',
+    icon: 'explore',
+    matchPaths: ['/gallery', '/compare'],
+  },
+  {
+    name: 'My Paddock',
+    shortName: 'My Paddock',
+    path: '/account',
+    icon: 'person',
+    matchPaths: ['/account', '/support'],
+  },
+];
+
+function isNavActive(item: NavItem, pathname: string): boolean {
+  if (item.path === '/') return pathname === '/';
+  return item.matchPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+function getInitials(name?: string, username?: string): string {
+  const source = (name || username || 'F1').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
+function formatShortName(name?: string, username?: string): string {
+  const source = (name || username || 'Engineer').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}. ${parts[parts.length - 1]}`;
+  }
+  return source.length > 14 ? `${source.slice(0, 12)}…` : source;
+}
+
 function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user, isLoading, logout } = useAuth();
-  const { selectedSeason, setSelectedSeason } = useSeason();
-  const { theme, setTheme } = useTheme();
+  const { selectedSeason, setSelectedSeason, activeSeason, availableSeasons } = useSeason();
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
+  const profileMenuRef = React.useRef<HTMLDivElement>(null);
 
-  const [activeAvatarId, setActiveAvatarId] = React.useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('paddock_avatar_preset') || 'paddock_engineer';
-    }
-    return 'paddock_engineer';
-  });
+  const activeNavKey = PRIMARY_NAV.find((n) => isNavActive(n, pathname))?.path || '/';
+  const desktopGlide = useGlideIndicator(activeNavKey);
+  const tabletGlide = useGlideIndicator(activeNavKey);
 
   React.useEffect(() => {
-    const handleAvatarChange = () => {
-      if (typeof window !== 'undefined') {
-        setActiveAvatarId(localStorage.getItem('paddock_avatar_preset') || 'paddock_engineer');
-      }
-    };
-    window.addEventListener('paddock_avatar_changed', handleAvatarChange);
-    return () => window.removeEventListener('paddock_avatar_changed', handleAvatarChange);
-  }, []);
+    setDrawerOpen(false);
+    setProfileMenuOpen(false);
+  }, [pathname]);
 
-  if (isLoading) {
-    return (
-      <div className="loading" style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        Initializing telemetry systems…
-      </div>
-    );
+  React.useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    }
+    if (profileMenuOpen) {
+      document.addEventListener('mousedown', handleOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [profileMenuOpen]);
+
+  const isStandaloneAuthRoute =
+    pathname === '/forgot-password' ||
+    pathname === '/update-password' ||
+    pathname === '/unauthorized';
+
+  if (isLoading && !isStandaloneAuthRoute) {
+    return <SkeletonAppShell />;
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isStandaloneAuthRoute) {
     return <AuthGate />;
   }
 
-  const thisYear = Math.max(2026, new Date().getFullYear());
-  const seasons: number[] = [];
-  for (let y = thisYear; y >= 1950; y--) {
-    seasons.push(y);
+  if (isStandaloneAuthRoute && !isAuthenticated) {
+    return <>{children}</>;
   }
 
-  const navLinks = [
-    { name: 'Overview', path: '/' },
-    { name: 'Gallery', path: '/gallery' },
-    { name: 'Standings', path: '/standings' },
-    { name: 'Schedule', path: '/schedule' },
-    { name: 'Circuit Specialist', path: '/compare' },
-    { name: 'Drivers', path: '/drivers' },
-    { name: 'Teammates', path: '/teammates' },
-    { name: 'Replay', path: '/replay' },
-    { name: 'News', path: '/news' },
-    { name: 'Strategy Lab', path: '/lab' },
-    { name: 'Race Predictor', path: '/predictor' },
-    { name: 'Race Tracker', path: '/tracker' },
-    { name: 'Live Intelligence', path: '/live' },
-    { name: 'Account Settings', path: '/account' },
-    { name: 'Help & Support', path: '/support' },
-  ];
+  const initials = getInitials(user?.name, user?.username);
+  const shortUserName = formatShortName(user?.name, user?.username);
+  const activeMobileNav = PRIMARY_NAV.slice(0, 4);
 
   return (
-    <>
-      {/* Network Offline Listener Banner */}
+    <div className="min-h-screen flex flex-col bg-[#05070A] text-white font-body">
       <OfflineState />
 
-      {/* Translucent Team Background Wallpaper */}
-      <div className="f1-theme-wallpaper"></div>
-
-      {/* Mobile Drawer Overlay Backdrop */}
-      {mobileMenuOpen && (
-        <div 
-          className="mobile-backdrop-overlay" 
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Sticky Navigation Header & Phone Top Strip Bar */}
-      <div className="sticky top-0 z-50 w-full">
-        <header className="top-header">
-          <div className="top-header-brand-row">
-            <button 
-              className="mobile-menu-btn"
-              aria-label="Toggle Navigation Menu"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? '✕' : '☰'}
-            </button>
-            
-            <div className="brand shrink-0">
-              <span className="dot"></span>PADDOCK<small className="hidden xl:block">ANALYTICS &amp; RACE TRACKER</small>
-            </div>
-
-            {/* Stitch Live Telemetry Stream Badges (Only on wide desktop to prevent header wrap on tablet/laptop) */}
-            <div className="hidden xl:flex items-center gap-2 ml-4 pl-4 border-l border-white/10 shrink-0">
-              <span className="data-chip px-2.5 py-1 text-[10px] text-emerald-300 font-bold border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
-                <span className="stitch-live-dot"></span>
-                <span>240 FPS (4ms)</span>
+      {/* GLOBAL NAVIGATION — EXACT 8 TABS (Matches Stitch Desktop / Tablet / Mobile Shells) */}
+      <header className="sticky top-0 z-40 bg-[#0C1017] border-b border-[#2E3746]">
+        {/* Desktop & Top Bar Row */}
+        <div className="max-w-[1440px] mx-auto px-4 md:px-6 h-[60px] flex items-center justify-between gap-4">
+          {/* Existing Paddock Brand Identity (Unchanged diamond dot + PADDOCK wordmark) */}
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] rounded-sm"
+          >
+            <span
+              className="w-2.5 h-2.5 bg-[#FF1801] rounded-[2px] rotate-45 shrink-0"
+              aria-hidden="true"
+            />
+            <div className="flex flex-col">
+              <span className="font-display text-[19px] font-bold text-white tracking-[0.06em] leading-none">
+                PADDOCK
               </span>
-              <span className="data-chip px-2.5 py-1 text-[10px] text-cyan-300 font-bold border-cyan-500/30 hidden 2xl:inline-flex shadow-sm">
-                PIT-WALL TELEMETRY
-              </span>
-              <span className="data-chip px-2.5 py-1 text-[10px] text-amber-300 font-bold border-amber-500/30 hidden 2xl:inline-flex shadow-sm">
-                FIA GREEN FLAG
+              <span className="font-label text-[10px] font-semibold text-[#94A3B8] uppercase tracking-[0.16em] leading-none mt-1">
+                Beyond the Race
               </span>
             </div>
-          </div>
+          </Link>
 
-          <div className="header-controls">
-            <label htmlFor="seasonSelect" className="sr-only" style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0,0,0,0)', border: 0 }}>Select F1 Season</label>
-            <select 
-              id="seasonSelect" 
-              title="Season"
-              aria-label="Select F1 Season"
-              value={selectedSeason}
-              onChange={(e) => setSelectedSeason(e.target.value)}
-              className="max-w-[90px] sm:max-w-[120px] md:max-w-[140px] xl:max-w-none truncate shrink-0 cursor-pointer text-xs"
-            >
-              <option value="2026">2026 (Current Season)</option>
-              {seasons.filter(y => String(y) !== '2026').map(y => (
-                <option key={y} value={y.toString()}>{y}</option>
-              ))}
-            </select>
-
-            <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 bg-[#0D121F] hover:bg-slate-900 border border-slate-700/80 hover:border-slate-500 focus-within:border-cyan-400 focus-within:ring-1 focus-within:ring-cyan-400/40 rounded-lg shadow-inner h-[34px] sm:h-[36px] shrink-0 transition-all">
-              <div className="w-4.5 h-4.5 sm:w-5 sm:h-5 flex items-center justify-center shrink-0" title={`${(theme === 'default' ? 'checkered' : theme).toUpperCase()} Company Symbol`}>
-                <ConstructorLogo themeId={theme} size={16} />
-              </div>
-              <label htmlFor="themeSelect" className="sr-only">Select F1 Team Theme</label>
-              <select 
-                id="themeSelect" 
-                title="F1 Team Theme"
-                aria-label="Select F1 Team Theme"
-                value={theme === 'default' ? 'checkered' : theme}
-                onChange={(e) => setTheme(e.target.value as F1Theme)}
-                style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}
-                className="bg-transparent border-0 text-slate-200 focus:outline-none max-w-[85px] sm:max-w-[110px] md:max-w-[130px] xl:max-w-none truncate cursor-pointer py-0 text-xs"
-              >
-                <option value="checkered" className="bg-[#0B0E14] text-white">🏁 Checkered</option>
-                <option value="ferrari" className="bg-[#0B0E14] text-white">Ferrari</option>
-                <option value="redbull" className="bg-[#0B0E14] text-white">Red Bull</option>
-                <option value="mercedes" className="bg-[#0B0E14] text-white">Mercedes-AMG</option>
-                <option value="mclaren" className="bg-[#0B0E14] text-white">McLaren</option>
-                <option value="aston" className="bg-[#0B0E14] text-white">Aston Martin</option>
-                <option value="alpine" className="bg-[#0B0E14] text-white">Alpine</option>
-                <option value="haas" className="bg-[#0B0E14] text-white">Haas</option>
-                <option value="racingbulls" className="bg-[#0B0E14] text-white">Racing Bulls</option>
-                <option value="sauber" className="bg-[#0B0E14] text-white">Sauber</option>
-                <option value="williams" className="bg-[#0B0E14] text-white">Williams</option>
-              </select>
-            </div>
-
-            {user && (
-              <Link 
-                href="/account"
-                className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 h-[34px] sm:h-[36px] bg-[#0D121F] hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-400 rounded-lg text-xs font-mono transition-all shadow-md group shrink-0"
-                title="View Account Settings & Profile"
-              >
-                <div className={`w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-md ${getAvatarPreset(activeAvatarId).bgGradient} ${getAvatarPreset(activeAvatarId).borderColor} border flex items-center justify-center font-black text-[9px] transition-all overflow-hidden shrink-0 shadow relative`}>
-                  {getAvatarPreset(activeAvatarId).photoUrl ? (
-                    <img
-                      src={getAvatarPreset(activeAvatarId).photoUrl}
-                      alt="Pilot Avatar"
-                      className="w-full h-full object-cover object-top"
-                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                    />
-                  ) : null}
-                  <span className={`font-black text-white text-[9px] drop-shadow ${getAvatarPreset(activeAvatarId).photoUrl ? 'hidden' : ''}`}>
-                    {getAvatarPreset(activeAvatarId).badgeText || (user.name ? user.name.slice(0, 2).toUpperCase() : 'F1')}
-                  </span>
-                </div>
-                <div className="hidden sm:block text-left">
-                  <span className="font-black text-white group-hover:text-cyan-300 block text-[11px] leading-tight transition-colors max-w-[80px] sm:max-w-[100px] md:max-w-[125px] xl:max-w-[170px] truncate">{user.name || user.username}</span>
-                  <span className="text-[9px] text-purple-400 hidden xl:block max-w-[170px] truncate">{user.role || 'Paddock Verified Engineer'}</span>
-                </div>
-              </Link>
+          {/* Desktop 8-Tab Navigation (>= 1024px) with Tap Pill Glide */}
+          <nav
+            ref={desktopGlide.containerRef}
+            aria-label="Primary navigation"
+            className="relative hidden lg:flex items-center gap-1 overflow-x-auto py-1"
+          >
+            {desktopGlide.style.ready && (
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-[5px] bg-white/[0.06] border-b-[2px] border-[#FF1801] shadow-[0_6px_16px_-6px_rgba(255,24,1,0.65)] ${
+                  desktopGlide.style.animated ? 'pk-pill-glide' : ''
+                }`}
+                style={{
+                  transform: `translate3d(${desktopGlide.style.x}px, 0, 0)`,
+                  width: `${desktopGlide.style.width}px`,
+                }}
+              />
             )}
+            {PRIMARY_NAV.map((item) => {
+              const active = isNavActive(item, pathname);
+              return (
+                <Link
+                  key={item.path}
+                  ref={desktopGlide.registerItem(item.path)}
+                  href={item.path}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative z-10 px-3 py-2 font-label text-[12px] font-semibold tracking-[0.03em] whitespace-nowrap transition-colors duration-300 pk-press-squash ${
+                    active ? 'text-white' : 'text-[#94A3B8] hover:text-white'
+                  }`}
+                >
+                  {item.name}
+                </Link>
+              );
+            })}
+          </nav>
 
-            <button 
-              id="logoutLink" 
-              onClick={logout} 
-              aria-label="Log out of Paddock"
-              className="h-[34px] sm:h-[36px] px-2.5 sm:px-3 bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-300 font-mono font-black text-xs rounded-lg transition-all shadow-md flex items-center gap-1 shrink-0"
-            >
-              <span className="hidden sm:inline">LOGOUT</span>
-              <span>🚪</span>
-            </button>
+          {/* Right Controls: User Profile Chip + Dropdown + Mobile Menu */}
+          <div className="flex items-center gap-2 shrink-0" ref={profileMenuRef}>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                className="inline-flex items-center gap-2 bg-[#141923] border border-[#2E3746] rounded-[6px] px-2.5 py-1.5 hover:border-[#00F0FF] transition-colors duration-200 pk-press-squash focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-[4px] bg-[#0C1017] border border-[#2E3746] flex items-center justify-center font-telemetry text-[11px] font-bold text-[#00F0FF] tabular-nums">
+                  {initials}
+                </span>
+                <span className="hidden sm:inline font-label text-[12px] font-semibold text-white whitespace-nowrap">
+                  {shortUserName}
+                </span>
+              </button>
+
+              <OriginMenu
+                open={profileMenuOpen}
+                origin="top right"
+                align="right"
+                onClose={() => setProfileMenuOpen(false)}
+                className="w-64 bg-[#0C1017] border border-[#2E3746] rounded-[8px] shadow-2xl p-3 space-y-3"
+              >
+                  <div className="border-b border-[#2E3746] pb-2.5">
+                    <p className="font-display text-sm font-bold text-white truncate">
+                      {user?.name || user?.username}
+                    </p>
+                    <p className="font-body text-[11px] text-[#94A3B8] truncate">
+                      {user?.email || user?.role || 'Paddock Member'}
+                    </p>
+                  </div>
+
+                  {/* Season Control */}
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="headerSeasonSelect"
+                      className="block font-label text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]"
+                    >
+                      Active Season
+                    </label>
+                    <select
+                      id="headerSeasonSelect"
+                      value={selectedSeason}
+                      onChange={(e) => setSelectedSeason(e.target.value)}
+                      className="w-full h-9 px-2.5 bg-[#141923] border border-[#2E3746] rounded-[6px] text-xs font-telemetry font-semibold text-white focus:outline-none focus:border-[#00F0FF]"
+                    >
+                      {availableSeasons.map((y) => (
+                        <option key={y} value={y}>
+                          {y === activeSeason ? `${y} (Active Season)` : y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1 pt-2 border-t border-[#2E3746]">
+                    <Link
+                      href="/account"
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-xs font-label text-white hover:bg-[#141923] transition-colors"
+                    >
+                      <Icon name="person" size={16} className="text-[#00F0FF]" />
+                      My Paddock &amp; Settings
+                    </Link>
+                    <Link
+                      href="/support"
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-xs font-label text-[#94A3B8] hover:text-white hover:bg-[#141923] transition-colors"
+                    >
+                      <Icon name="help" size={16} />
+                      Help &amp; FAQ
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={logout}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-xs font-label text-[#FF1801] hover:bg-[#FF1801]/10 transition-colors cursor-pointer text-left"
+                    >
+                      <Icon name="logout" size={16} />
+                      Sign Out
+                    </button>
+                  </div>
+              </OriginMenu>
+            </div>
+
+            {/* Mobile Drawer Trigger (< 768px) */}
+            <div className="block md:hidden">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen((v) => !v)}
+                aria-label="Open all navigation routes"
+                className="inline-flex items-center justify-center w-9 h-9 bg-[#141923] border border-[#2E3746] rounded-[6px] text-white hover:border-[#00F0FF] transition-colors cursor-pointer"
+              >
+                <Icon name={drawerOpen ? 'close' : 'menu'} size={20} />
+              </button>
+            </div>
           </div>
-        </header>
-
-        {/* Mobile Quick Navigation Strip (visible ONLY on phone, hidden on laptop & tablet) */}
-        <div className="mobile-subnav-strip">
-          {navLinks.map(link => {
-            const isActive = pathname === link.path;
-            return (
-              <Link 
-                key={link.path} 
-                href={link.path} 
-                className={`mobile-subnav-pill ${isActive ? 'active' : ''}`}
-              >
-                <span className={isActive ? 'f1-text-gradient font-black' : ''}>{link.name}</span>
-              </Link>
-            );
-          })}
         </div>
-      </div>
 
-      <aside className={`side-nav ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-        <div className="side-nav-head">
-          <div className="side-nav-title">TIMING TOWER</div>
-          <div className="side-nav-sub">Live Intelligence &amp; Timing</div>
-        </div>
-        <nav className="tabs">
-          {navLinks.map(link => {
-            const isActive = pathname === link.path;
+        {/* Tablet 8-Tab Row (768px - 1023px — Matches home_tablet_768) with Tap Pill Glide */}
+        <nav
+          ref={tabletGlide.containerRef}
+          aria-label="Tablet navigation"
+          className="relative hidden md:flex lg:hidden items-center justify-between border-t border-[#2E3746] px-4 py-1 overflow-x-auto bg-[#0C1017]"
+        >
+          {tabletGlide.style.ready && (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-[5px] bg-white/[0.06] border-b-[2px] border-[#FF1801] shadow-[0_6px_16px_-6px_rgba(255,24,1,0.65)] ${
+                tabletGlide.style.animated ? 'pk-pill-glide' : ''
+              }`}
+              style={{
+                transform: `translate3d(${tabletGlide.style.x}px, 0, 0)`,
+                width: `${tabletGlide.style.width}px`,
+              }}
+            />
+          )}
+          {PRIMARY_NAV.map((item) => {
+            const active = isNavActive(item, pathname);
             return (
-              <Link 
-                key={link.path} 
-                href={link.path} 
-                className={`tab-btn ${isActive ? 'active' : ''}`}
-                onClick={() => setMobileMenuOpen(false)}
+              <Link
+                key={item.path}
+                ref={tabletGlide.registerItem(item.path)}
+                href={item.path}
+                aria-current={active ? 'page' : undefined}
+                className={`relative z-10 px-3 py-2 font-label text-[12px] font-semibold whitespace-nowrap transition-colors duration-300 pk-press-squash ${
+                  active ? 'text-white' : 'text-[#94A3B8] hover:text-white'
+                }`}
               >
-                <span className={isActive ? 'f1-text-gradient font-black' : ''}>{link.name}</span>
+                {item.name}
               </Link>
             );
           })}
         </nav>
-      </aside>
+      </header>
 
-      <main className="wrap relative z-10">
-        {children}
+      {/* Mobile Full Navigation Drawer ("All 8" Overlay) */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div
+            className="absolute inset-0 bg-black/75"
+            onClick={() => setDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="absolute right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-[#0C1017] border-l border-[#2E3746] p-5 flex flex-col justify-between overflow-y-auto">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#2E3746]">
+                <span className="font-display text-base font-bold tracking-wider uppercase text-white">
+                  All 8 Sections
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="w-8 h-8 rounded-[6px] bg-[#141923] border border-[#2E3746] flex items-center justify-center text-white"
+                >
+                  <Icon name="close" size={18} />
+                </button>
+              </div>
 
-        {/* Data Source & Legal Attribution Footer */}
-        <footer className="mt-12 p-4 bg-slate-950/60 border border-slate-800/70 rounded-xl backdrop-blur-md font-sans text-[13px] text-slate-300 space-y-3 shadow-lg">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-left">
-            <div>
-              <span className="font-semibold text-slate-200 inline mr-2">PADDOCK TELEMETRY ANALYTICS</span>
-              <span className="text-[12px] text-slate-400 font-normal">Official Formula 1 Timing &amp; Circuit Telemetry</span>
+              <nav className="flex flex-col gap-1">
+                {PRIMARY_NAV.map((item) => {
+                  const active = isNavActive(item, pathname);
+                  return (
+                    <Link
+                      key={item.path}
+                      href={item.path}
+                      onClick={() => setDrawerOpen(false)}
+                      className={`flex items-center gap-3 px-3 py-3 rounded-[6px] font-label text-sm font-semibold border transition-colors ${
+                        active
+                          ? 'bg-[#141923] text-white border-[#FF1801]/60'
+                          : 'text-[#94A3B8] border-transparent hover:text-white hover:bg-[#141923]'
+                      }`}
+                    >
+                      <Icon
+                        name={item.icon}
+                        size={19}
+                        className={active ? 'text-[#FF1801]' : 'text-[#94A3B8]'}
+                      />
+                      <span>{item.name}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="pt-3 border-t border-[#2E3746] space-y-2">
+                <p className="font-label text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                  Direct Views
+                </p>
+                <div className="grid grid-cols-2 gap-1.5 text-xs font-label">
+                  <Link href="/schedule" onClick={() => setDrawerOpen(false)} className="px-2.5 py-2 rounded-[6px] bg-[#141923] border border-[#2E3746] text-[#94A3B8] hover:text-white">Schedule</Link>
+                  <Link href="/drivers" onClick={() => setDrawerOpen(false)} className="px-2.5 py-2 rounded-[6px] bg-[#141923] border border-[#2E3746] text-[#94A3B8] hover:text-white">Drivers</Link>
+                  <Link href="/replay" onClick={() => setDrawerOpen(false)} className="px-2.5 py-2 rounded-[6px] bg-[#141923] border border-[#2E3746] text-[#94A3B8] hover:text-white">Replay</Link>
+                  <Link href="/teammates" onClick={() => setDrawerOpen(false)} className="px-2.5 py-2 rounded-[6px] bg-[#141923] border border-[#2E3746] text-[#94A3B8] hover:text-white">Teammates</Link>
+                  <Link href="/compare" onClick={() => setDrawerOpen(false)} className="px-2.5 py-2 rounded-[6px] bg-[#141923] border border-[#2E3746] text-[#94A3B8] hover:text-white">Compare</Link>
+                  <Link href="/tracker" onClick={() => setDrawerOpen(false)} className="px-2.5 py-2 rounded-[6px] bg-[#141923] border border-[#2E3746] text-[#94A3B8] hover:text-white">Race Tracker</Link>
+                </div>
+              </div>
             </div>
-            <div className="text-[12px] text-slate-300 font-normal whitespace-nowrap">
-              Status: <span className="text-emerald-400 font-medium">● LIVE TELEMETRY (240 FPS)</span>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-start gap-x-6 gap-y-2 text-[13px] font-normal text-slate-300 pt-2 border-t border-slate-800/60 text-left">
-            <Link href="/privacy" className="hover:underline hover:text-white transition-colors">Privacy Policy</Link>
-            <Link href="/terms" className="hover:underline hover:text-white transition-colors">Terms of Service</Link>
-            <Link href="/cookies" className="hover:underline hover:text-white transition-colors">Cookie Policy</Link>
-            <Link href="/disclaimer" className="hover:underline hover:text-white transition-colors">F1 Open Data Disclaimer</Link>
-            <Link href="/accessibility" className="hover:underline hover:text-white transition-colors">Accessibility Statement</Link>
-            <Link href="/acceptable-use" className="hover:underline hover:text-white transition-colors">Acceptable Use</Link>
-            <Link href="/security" className="hover:underline hover:text-white transition-colors">Security &amp; Disclosure</Link>
-            <Link href="/support" className="hover:underline hover:text-white transition-colors">Help &amp; FAQ</Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="mt-6 w-full flex items-center justify-center gap-2 py-2.5 rounded-[6px] bg-[#141923] border border-[#FF1801]/50 text-[#FF1801] text-xs font-label font-semibold"
+            >
+              <Icon name="logout" size={16} />
+              Sign Out
+            </button>
           </div>
-        </footer>
+        </div>
+      )}
+
+      {/* MAIN CONTENT SHELL */}
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-6 py-5 md:py-6 pb-24 md:pb-12">
+        <PageTransition routeKey={pathname}>{children}</PageTransition>
       </main>
-    </>
+
+      {/* CLEAN STITCH FOOTER */}
+      <footer className="border-t border-[#2E3746] bg-[#0C1017] pb-20 md:pb-0">
+        <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <span className="font-label font-semibold tracking-widest uppercase text-[#94A3B8]">
+              PADDOCK · BEYOND THE RACE
+            </span>
+            <span className="font-telemetry text-[11px] font-semibold tracking-wider uppercase text-[#94A3B8] tabular-nums">
+              {selectedSeason} FIA FORMULA 1 WORLD CHAMPIONSHIP
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] font-body text-[#94A3B8] border-t border-[#2E3746]/70 pt-3">
+            <Link href="/privacy" className="hover:text-white transition-colors">Privacy</Link>
+            <Link href="/terms" className="hover:text-white transition-colors">Terms</Link>
+            <Link href="/cookies" className="hover:text-white transition-colors">Cookies</Link>
+            <Link href="/disclaimer" className="hover:text-white transition-colors">F1 Open Data Disclaimer</Link>
+            <Link href="/accessibility" className="hover:text-white transition-colors">Accessibility</Link>
+            <Link href="/acceptable-use" className="hover:text-white transition-colors">Acceptable Use</Link>
+            <Link href="/security" className="hover:text-white transition-colors">Security</Link>
+            <Link href="/support" className="hover:text-white transition-colors">Help &amp; FAQ</Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (< 768px — Matches Stitch Mobile 390) */}
+      <div className="block md:hidden">
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 h-[64px] bg-[#0C1017] border-t border-[#2E3746] grid grid-cols-5"
+        >
+          {activeMobileNav.map((item) => {
+            const active = isNavActive(item, pathname);
+            return (
+              <Link
+                key={item.path}
+                href={item.path}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-1 text-[10px] font-label font-semibold transition-colors ${
+                  active ? 'text-[#FF1801]' : 'text-[#94A3B8]'
+                }`}
+              >
+                <Icon name={item.icon} size={20} filled={active} />
+                <span>{item.shortName}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-label font-semibold transition-colors cursor-pointer ${
+              drawerOpen || PRIMARY_NAV.slice(4).some((n) => isNavActive(n, pathname))
+                ? 'text-[#00F0FF]'
+                : 'text-[#94A3B8]'
+            }`}
+          >
+            <Icon name="apps" size={20} />
+            <span>All 8</span>
+          </button>
+        </nav>
+      </div>
+    </div>
   );
 }

@@ -2,9 +2,9 @@
 
 | Specification | Standard |
 | :--- | :--- |
-| **System Version** | `2.1.0` (Glassmorphic Pit-Wall Baseline) |
+| **System Version** | `2.2.0` (Hybrid Motion & Skeleton Shader Baseline) |
 | **Aesthetic Paradigm** | Dark Telemetry Command Console & Formula 1 Broadcasting Graphics |
-| **Surface Architecture** | Translucent Glassmorphism (`backdrop-filter: blur(24px)`) |
+| **Surface Architecture** | Carbon Dark Surfaces + Translucent Glassmorphism |
 | **Typography Family** | `Titillium Web` • `Roboto Condensed` • `Inter` |
 | **Status** | Active / Platform Standard |
 
@@ -132,4 +132,18 @@ graph TD
 - **Unified Coordinate Transformation Pipeline**: FastF1 Cartesian telemetry coordinates (Y-up) invert the vertical axis (`invertY: true`) to map correctly to SVG screen space. High-density SVG centerline paths (`TRACKS_REGISTRY`) operate natively in screen space with `invertY: false`.
 - **Collision Clearance & Upright Badges**: Corner badges enforce `MIN_LABEL_DISTANCE = 38px` across 5 iterative relaxation passes, preventing badge jitter and overlap in tight chicanes. Finish line and sector split labels (`FINISH`, `S1 SPLIT`, `S2 SPLIT`) remain upright (`rotate(0)`) even when the track heading points leftward or upward.
 - **Asphalt Proportions**: Outer asphalt roadbed is calibrated to `20px` with a `15px` inner tarmac bed and a `4–5px` core sector centerline, preserving sharp definition through tight hairpins and chicanes without geometry blobbing.
+
+---
+
+## 6. Hybrid Motion System & Skeleton Shaders
+
+- **Zero External Animation Libraries**: Built natively in [`app/components/ui/Motion.tsx`](./app/components/ui/Motion.tsx), [`app/components/ui/Toast.tsx`](./app/components/ui/Toast.tsx), and `.pk-*` utilities in [`app/globals.css`](./app/globals.css).
+- **Tab-Specific Motion Primitives**:
+  - `PageTransition` (`.pk-page-enter`), `GlideSegmented` / `useGlideIndicator` (`.pk-pill-glide`), `OriginMenu` (`.pk-origin-menu`), `MagneticButton` / `MagneticLink` (`.pk-magnetic`, `.pk-press-squash`).
+  - `ProgressButton` (reflects genuine `idle`/`loading`/`success`/`error` state using inline `style` overrides for Tailwind CSS v4 compatibility).
+  - `InteractiveCard` (`.pk-tilt-card`, `.pk-spotlight-card`), `ParallaxMedia` (`.pk-parallax-img`, optional `onError`), `SquashToggle` (`.pk-toggle-knob`, `.pk-toggle-squash`).
+  - `RollingCounter`, `ChartDrawReveal` (`.pk-chart-draw`), `ProgressRing` (`.pk-progress-ring-arc`), `.pk-stagger`, `.pk-row-enter`, `.pk-modal-backdrop`, `.pk-modal-panel`, and `.pk-spring-toast`.
+- **Accessibility & Touch Guards**: Pointer-reactive effects strictly check `(any-hover: hover) and (any-pointer: fine)`. All animations and transitions disable cleanly under `@media (prefers-reduced-motion: reduce)`.
+- **Global Skeleton Shader System**: Reusable dark shimmer placeholders in [`app/components/ui/Skeleton.tsx`](./app/components/ui/Skeleton.tsx) (`Skeleton`, `SkeletonChartPanel`, `SkeletonStandingsTable`, etc.) match final component dimensions using `#05070A` / `#0C1017` / `#141923` surfaces and respect `prefers-reduced-motion`.
+- **Tailwind CSS v4 Important Rule**: Never use Tailwind v3 prefix `!` modifiers (`!bg-...`, `!absolute`) — use suffix `!` (`absolute!`) or inline `style` for dynamic state overrides.
 

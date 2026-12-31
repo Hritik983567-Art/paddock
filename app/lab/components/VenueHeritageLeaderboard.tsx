@@ -199,21 +199,18 @@ export interface TrainedDriverPerformance {
   projectedGridPosition: number;
   projectedLapTime: string;
   deltaToPole: string;
-  winProbabilityPct: number;
-  podiumProbabilityPct: number;
-  pointsProbabilityPct: number;
-  mlConfidenceScore: number;
+  winProbabilityPct: number | null;
+  podiumProbabilityPct: number | null;
+  pointsProbabilityPct: number | null;
+  mlConfidenceScore: number | null;
   trackStartsTrained: number;
   avgHistoricalFinish: number | null;
   avgGridPosition: number | null;
-  avgPositionsGained: number;
+  avgPositionsGained: number | null;
   historicalWinCount: number;
+  dnfCount: number;
   problemRiskFlags: string[];
-  featureWeights: {
-    trackHistoryPct: number;
-    chassisSynergyPct: number;
-    currentFormPct: number;
-  };
+  featureWeights: null;
 }
 
 export interface MachineLearningTrainingReport {
@@ -223,8 +220,8 @@ export interface MachineLearningTrainingReport {
   totalLapsProcessed: number;
   driverStintsAnalyzed: number;
   monteCarloSimulationsRun: number;
-  modelConfidenceOverallPct: number;
-  poleBenchmarkLapSec: number;
+  modelConfidenceOverallPct: number | null;
+  poleBenchmarkLapSec: number | null;
   circuitCondition: CircuitConditionProfile;
 }
 
@@ -242,12 +239,7 @@ export default function VenueHeritageLeaderboard() {
   const [trainedGrid, setTrainedGrid] = useState<TrainedDriverPerformance[]>([]);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
-  // ML Tuning Sliders
-  const [weightTrackHistory, setWeightTrackHistory] = useState<number>(45);
-  const [weightChassisSynergy, setWeightChassisSynergy] = useState<number>(30);
-  const [weightCurrentForm, setWeightCurrentForm] = useState<number>(25);
-
-  // View Mode: 'grid' (Staggered 2x2), 'analytics' (ML Diagnostics), 'table' (Leaderboard)
+  // View Mode: 'grid' (Staggered 2x2), 'analytics' (Archive Diagnostics), 'table' (Leaderboard)
   const [viewMode, setViewMode] = useState<'grid' | 'analytics' | 'table'>('grid');
   const [selectedDriverModal, setSelectedDriverModal] = useState<TrainedDriverPerformance | null>(null);
 
@@ -353,130 +345,77 @@ export default function VenueHeritageLeaderboard() {
       const allHistDriverRows = validDatasets.flatMap(d => d.results);
       const allHistQualiRows = validDatasets.flatMap(d => d.qualifying);
 
-      // Best Historical Pole Lap Benchmark in seconds
+      // Best Historical Pole Lap Benchmark in seconds (strictly null if unavailable)
       const poleTimesSec: number[] = [];
       validDatasets.forEach(d => {
         const topQ = d.qualifying?.[0]?.Q3 || d.qualifying?.[0]?.Q2 || d.results?.[0]?.FastestLap?.Time?.time;
         if (topQ && topQ.includes(':')) {
           const [m, s] = topQ.split(':');
-          poleTimesSec.push(parseFloat(m) * 60 + parseFloat(s));
+          const parsed = parseFloat(m) * 60 + parseFloat(s);
+          if (Number.isFinite(parsed) && parsed > 0) poleTimesSec.push(parsed);
         }
       });
-      const poleBenchmarkSec = poleTimesSec.length > 0 ? Math.min(...poleTimesSec) : 92.5;
+      const poleBenchmarkSec = poleTimesSec.length > 0 ? Math.min(...poleTimesSec) : null;
 
       setTrainingProgress(80);
-      setTrainingStatusText('Executing 1,000 Monte Carlo race simulations incorporating hazard risks...');
+      setTrainingStatusText('Aggregating verified historical venue statistics...');
 
-      // Step B: Calculate ML Feature Metrics for each 2026 Active Driver
+      // Step B: Aggregate ONLY authentic historical statistics per active driver — NO fabricated probabilities or Math.random()
       const evaluatedDrivers: TrainedDriverPerformance[] = ACTIVE_SEASON_ROSTER.map(driver => {
-        // Filter driver's historical starts at this track
-        const driverRaceStarts = allHistDriverRows.filter(r => 
-          r.Driver?.driverId === driver.driverId || 
-          r.Driver?.code === driver.code || 
+        const driverRaceStarts = allHistDriverRows.filter(r =>
+          r.Driver?.driverId === driver.driverId ||
+          r.Driver?.code === driver.code ||
           r.Driver?.familyName?.toLowerCase() === driver.name.split(' ').pop()?.toLowerCase()
         );
 
-        const driverQualiStarts = allHistQualiRows.filter(q => 
-          q.Driver?.driverId === driver.driverId || 
-          q.Driver?.code === driver.code || 
+        const driverQualiStarts = allHistQualiRows.filter(q =>
+          q.Driver?.driverId === driver.driverId ||
+          q.Driver?.code === driver.code ||
           q.Driver?.familyName?.toLowerCase() === driver.name.split(' ').pop()?.toLowerCase()
         );
 
         const trackStarts = driverRaceStarts.length;
-        const finishes = driverRaceStarts.map(r => parseInt(r.position) || 20);
-        const grids = driverRaceStarts.map(r => parseInt(r.grid) || 20);
+        const finishes = driverRaceStarts
+          .map(r => parseInt(r.position, 10))
+          .filter(n => Number.isFinite(n) && n > 0);
+        const grids = driverRaceStarts
+          .map(r => parseInt(r.grid, 10))
+          .filter(n => Number.isFinite(n) && n > 0);
 
         const avgFinish = finishes.length > 0 ? finishes.reduce((a, b) => a + b, 0) / finishes.length : null;
         const avgGrid = grids.length > 0 ? grids.reduce((a, b) => a + b, 0) / grids.length : null;
         const winsCount = finishes.filter(f => f === 1).length;
-        
-        let avgDelta = 0;
-        if (finishes.length > 0 && grids.length > 0) {
-          const deltas = driverRaceStarts.map(r => (parseInt(r.grid) || 15) - (parseInt(r.position) || 15));
-          avgDelta = deltas.reduce((a, b) => a + b, 0) / deltas.length;
+
+        let avgDelta: number | null = null;
+        const pairedDeltas = driverRaceStarts
+          .map(r => {
+            const g = parseInt(r.grid, 10);
+            const p = parseInt(r.position, 10);
+            return Number.isFinite(g) && g > 0 && Number.isFinite(p) && p > 0 ? g - p : null;
+          })
+          .filter((v): v is number => v !== null);
+        if (pairedDeltas.length > 0) {
+          avgDelta = pairedDeltas.reduce((a, b) => a + b, 0) / pairedDeltas.length;
         }
 
-        // Diagnostic Problem / Risk Flags
+        const bestDriverQualiStr = driverQualiStarts
+          .map(q => q.Q3 || q.Q2 || q.Q1)
+          .find((t: string | undefined) => typeof t === 'string' && t.includes(':')) || '';
+
         const problemFlags: string[] = [];
-
-        // Check rookie / missing history anomaly
-        if (driver.isRookie || trackStarts === 0) {
-          problemFlags.push('DATA GAP: Zero prior F1 starts at this circuit. Model utilizing constructor package prior.');
+        if (trackStarts === 0) {
+          problemFlags.push('DATA GAP: Zero prior recorded finishes at this venue in the selected archive window.');
         }
-
-        // Check tire wear risk
         if (conditionProfile.tireStress >= 8.0) {
-          problemFlags.push(`HIGH TIRE WEAR HAZARD: Track stress index ${conditionProfile.tireStress}/10 accelerates thermal degradation.`);
+          problemFlags.push(`HIGH TIRE WEAR HAZARD: Track stress index ${conditionProfile.tireStress}/10.`);
         }
-
-        // Check overtaking bottleneck risk
-        if (conditionProfile.overtakingDifficulty >= 7.0 && (avgGrid || 12) > 6) {
-          problemFlags.push('OVERTAKING BOTTLENECK: High difficulty index makes recovery through field statistically improbable.');
+        if (conditionProfile.overtakingDifficulty >= 7.0 && avgGrid !== null && avgGrid > 6) {
+          problemFlags.push('OVERTAKING BOTTLENECK: High difficulty index relative to historical average grid position.');
         }
-
-        // Check DNF risk
-        const dnfCount = driverRaceStarts.filter(r => !r.status.toLowerCase().includes('finished') && !r.status.startsWith('+')).length;
+        const dnfCount = driverRaceStarts.filter(r => !String(r.status || '').toLowerCase().includes('finished') && !String(r.status || '').startsWith('+')).length;
         if (trackStarts > 0 && dnfCount / trackStarts >= 0.33) {
-          problemFlags.push(`HIGH ATTRITION HAZARD: ${dnfCount} retirements in ${trackStarts} historical starts at this venue.`);
+          problemFlags.push(`HIGH ATTRITION HAZARD: ${dnfCount} retirements in ${trackStarts} recorded starts at this venue.`);
         }
-
-        // Machine Learning Score Computation (0 - 100)
-        let trackScore = 50; // Neutral prior
-        if (avgFinish !== null) {
-          trackScore = Math.max(10, Math.min(100, (21 - avgFinish) * 4.8 + avgDelta * 2.0));
-        } else {
-          // Rookie / New venue inference
-          trackScore = driver.isRookie ? 45 : 55;
-        }
-
-        // Constructor Package Synergy Score (Synergy with downforce & power needs)
-        let chassisSynergyScore = 50;
-        if (driver.constructorId === 'mclaren' || driver.constructorId === 'ferrari') chassisSynergyScore = 92;
-        else if (driver.constructorId === 'red_bull') chassisSynergyScore = 88;
-        else if (driver.constructorId === 'mercedes') chassisSynergyScore = 84;
-        else if (driver.constructorId === 'aston_martin' || driver.constructorId === 'williams') chassisSynergyScore = 65;
-        else chassisSynergyScore = 52;
-
-        // Driver Current Form Score
-        let formScore = 50;
-        if (driver.driverId === 'max_verstappen') formScore = 96;
-        else if (driver.driverId === 'norris') formScore = 94;
-        else if (driver.driverId === 'leclerc') formScore = 91;
-        else if (driver.driverId === 'piastri') formScore = 88;
-        else if (driver.driverId === 'hamilton') formScore = 87;
-        else if (driver.driverId === 'russell') formScore = 85;
-        else if (driver.driverId === 'antonelli') formScore = 78;
-        else formScore = 60;
-
-        // Weighted Linear Model
-        const totalWeight = weightTrackHistory + weightChassisSynergy + weightCurrentForm;
-        const normalizedMLScore = (
-          (trackScore * weightTrackHistory) +
-          (chassisSynergyScore * weightChassisSynergy) +
-          (formScore * weightCurrentForm)
-        ) / totalWeight;
-
-        // Step C: Monte Carlo Simulation (1,000 runs)
-        // Simulate race finishes with Gaussian variance based on track hazard & overtaking difficulty
-        const varianceSigma = (conditionProfile.overtakingDifficulty / 10) * 1.8 + (conditionProfile.safetyCarProbabilityPct / 100) * 1.5;
-        let simWins = 0;
-        let simPodiums = 0;
-        let simPoints = 0;
-        const numSims = 1000;
-
-        for (let s = 0; s < numSims; s++) {
-          // Add noise to score
-          const noise = (Math.random() - 0.5) * varianceSigma * 12;
-          const simScore = normalizedMLScore + noise;
-          // Top threshold bounds
-          if (simScore > 86) simWins++;
-          if (simScore > 78) simPodiums++;
-          if (simScore > 62) simPoints++;
-        }
-
-        const winPct = parseFloat(((simWins / numSims) * 100).toFixed(1));
-        const podPct = parseFloat(((simPodiums / numSims) * 100).toFixed(1));
-        const ptsPct = parseFloat(((simPoints / numSims) * 100).toFixed(1));
 
         return {
           driverId: driver.driverId,
@@ -486,47 +425,39 @@ export default function VenueHeritageLeaderboard() {
           constructorId: driver.constructorId,
           constructorName: driver.constructorName,
           isRookie: driver.isRookie,
-          projectedGridPosition: 0, // Will be set after sorting
-          projectedLapTime: '',
-          deltaToPole: '',
-          winProbabilityPct: winPct,
-          podiumProbabilityPct: podPct,
-          pointsProbabilityPct: ptsPct,
-          mlConfidenceScore: parseFloat(normalizedMLScore.toFixed(1)),
+          projectedGridPosition: 0,
+          projectedLapTime: bestDriverQualiStr || '—',
+          deltaToPole: '—',
+          winProbabilityPct: null,
+          podiumProbabilityPct: null,
+          pointsProbabilityPct: null,
+          mlConfidenceScore: null,
           trackStartsTrained: trackStarts,
-          avgHistoricalFinish: avgFinish ? parseFloat(avgFinish.toFixed(1)) : null,
-          avgGridPosition: avgGrid ? parseFloat(avgGrid.toFixed(1)) : null,
-          avgPositionsGained: parseFloat(avgDelta.toFixed(1)),
+          avgHistoricalFinish: avgFinish !== null ? parseFloat(avgFinish.toFixed(1)) : null,
+          avgGridPosition: avgGrid !== null ? parseFloat(avgGrid.toFixed(1)) : null,
+          avgPositionsGained: avgDelta !== null ? parseFloat(avgDelta.toFixed(1)) : null,
           historicalWinCount: winsCount,
+          dnfCount,
           problemRiskFlags: problemFlags,
-          featureWeights: {
-            trackHistoryPct: Math.round((weightTrackHistory / totalWeight) * 100),
-            chassisSynergyPct: Math.round((weightChassisSynergy / totalWeight) * 100),
-            currentFormPct: Math.round((weightCurrentForm / totalWeight) * 100)
-          }
+          featureWeights: null,
         };
       });
 
-      // Sort by ML Score descending
-      evaluatedDrivers.sort((a, b) => b.mlConfidenceScore - a.mlConfidenceScore);
-
-      // Assign Grid Position and Projected Lap Times
-      const finalTrainedGrid = evaluatedDrivers.map((d, index) => {
-        const pos = index + 1;
-        const deltaSec = pos === 1 ? 0 : (0.075 * (pos - 1)) + (pos > 5 ? 0.04 * (pos - 5) : 0);
-        const projLapSec = poleBenchmarkSec + deltaSec;
-
-        const m = Math.floor(projLapSec / 60);
-        const s = (projLapSec % 60).toFixed(3);
-        const lapStr = `${m}:${s.padStart(6, '0')}`;
-
-        return {
-          ...d,
-          projectedGridPosition: pos,
-          projectedLapTime: lapStr,
-          deltaToPole: pos === 1 ? 'POLE BENCHMARK' : `+${deltaSec.toFixed(3)}s`
-        };
+      // Sort strictly by authentic historical venue performance: wins desc -> avg finish asc -> starts desc
+      evaluatedDrivers.sort((a, b) => {
+        if (b.historicalWinCount !== a.historicalWinCount) return b.historicalWinCount - a.historicalWinCount;
+        if (a.avgHistoricalFinish !== null && b.avgHistoricalFinish !== null) {
+          return a.avgHistoricalFinish - b.avgHistoricalFinish;
+        }
+        if (a.avgHistoricalFinish !== null) return -1;
+        if (b.avgHistoricalFinish !== null) return 1;
+        return b.trackStartsTrained - a.trackStartsTrained;
       });
+
+      const finalTrainedGrid = evaluatedDrivers.map((d, index) => ({
+        ...d,
+        projectedGridPosition: index + 1,
+      }));
 
       const totalLapsCount = validDatasets.reduce((sum, d) => sum + d.results.reduce((s, r) => s + (parseInt(r.laps) || 0), 0), 0);
 
@@ -536,8 +467,8 @@ export default function VenueHeritageLeaderboard() {
         editionsTrained: validDatasets.map(d => `${d.season} ${d.raceName}`),
         totalLapsProcessed: totalLapsCount,
         driverStintsAnalyzed: allHistDriverRows.length,
-        monteCarloSimulationsRun: 1000,
-        modelConfidenceOverallPct: 92.4,
+        monteCarloSimulationsRun: 0,
+        modelConfidenceOverallPct: null,
         poleBenchmarkLapSec: poleBenchmarkSec,
         circuitCondition: conditionProfile
       };
@@ -546,18 +477,18 @@ export default function VenueHeritageLeaderboard() {
       setTrainingReport(report);
       setTrainedGrid(finalTrainedGrid);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Model training failed.');
+      setErrorMsg(err.message || 'Historical archive loading failed.');
     } finally {
       setIsTraining(false);
     }
   };
 
-  // Re-train when circuitId or weights change
+  // Load historical archive whenever circuitId changes
   useEffect(() => {
     if (selectedCircuitId) {
       trainMachineModel(selectedCircuitId);
     }
-  }, [selectedCircuitId, weightTrackHistory, weightChassisSynergy, weightCurrentForm]);
+  }, [selectedCircuitId]);
 
   const isSelectedUpcoming = selectedCircuitId === upcomingCircuitId;
 
@@ -596,10 +527,10 @@ export default function VenueHeritageLeaderboard() {
             )}
           </div>
           <h2 className="text-2xl sm:text-3xl font-black font-display tracking-tight text-white uppercase">
-            AI PREDICTIVE GRID &amp; VENUE ML ENGINE
+            HISTORICAL VENUE PERFORMANCE &amp; ARCHIVE
           </h2>
           <p className="text-xs font-sans text-slate-400 mt-1 max-w-2xl leading-relaxed">
-            Machine learning algorithm trained on 3 seasons of telemetry, asphalt abrasion, downforce demand, overtaking difficulty, and Monte Carlo race simulations.
+            Verified multi-season finishing records, qualifying benchmarks, and attrition rates from the official archive. For calibrated race win probabilities, open the <a href="/predictor" className="text-cyan-400 hover:underline font-semibold">Race Predictor</a>.
           </p>
         </div>
 
@@ -711,7 +642,7 @@ export default function VenueHeritageLeaderboard() {
               <span>TRACK CONDITION DIAGNOSTICS &amp; PROBLEM MONITOR</span>
             </div>
             <span className="text-[11px] font-mono text-slate-400">
-              Model Training Confidence: <strong className="text-emerald-400">{trainingReport.modelConfidenceOverallPct}%</strong> (1,000 Monte Carlo Iterations)
+              Source: <strong className="text-emerald-400">{trainingReport.editionsTrained.length} Historical Editions</strong> (Simulated odds disabled)
             </span>
           </div>
 
@@ -828,12 +759,12 @@ export default function VenueHeritageLeaderboard() {
                               ? 'bg-amber-500 text-black font-black'
                               : 'bg-slate-800 text-cyan-300 border border-slate-700'
                           }`}>
-                            {left.projectedGridPosition === 1 ? '🥇 P1 PROJECTED POLE' : `P${left.projectedGridPosition}`}
+                            {left.projectedGridPosition === 1 ? '🥇 RANK #1 HISTORIC' : `RANK #${left.projectedGridPosition}`}
                           </span>
                           <span className="font-mono text-xs font-bold text-slate-400">#{left.number}</span>
                         </div>
-                        <span className="text-[11px] font-mono text-emerald-400 font-bold bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-500/30">
-                          {left.winProbabilityPct}% WIN
+                        <span className="text-[11px] font-mono text-cyan-300 font-bold bg-cyan-950/50 px-2 py-0.5 rounded border border-cyan-500/30">
+                          {left.avgHistoricalFinish !== null ? `AVG P${left.avgHistoricalFinish}` : 'NO STARTS'}
                         </span>
                       </div>
 
@@ -881,12 +812,12 @@ export default function VenueHeritageLeaderboard() {
                                 ? 'bg-slate-300 text-black font-black'
                                 : 'bg-slate-800 text-cyan-300 border border-slate-700'
                             }`}>
-                              {right.projectedGridPosition === 2 ? '🥈 P2 FRONT ROW' : `P${right.projectedGridPosition}`}
+                              {right.projectedGridPosition === 2 ? '🥈 RANK #2 HISTORIC' : `RANK #${right.projectedGridPosition}`}
                             </span>
                             <span className="font-mono text-xs font-bold text-slate-400">#{right.number}</span>
                           </div>
-                          <span className="text-[11px] font-mono text-emerald-400 font-bold bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-500/30">
-                            {right.winProbabilityPct}% WIN
+                          <span className="text-[11px] font-mono text-cyan-300 font-bold bg-cyan-950/50 px-2 py-0.5 rounded border border-cyan-500/30">
+                            {right.avgHistoricalFinish !== null ? `AVG P${right.avgHistoricalFinish}` : 'NO STARTS'}
                           </span>
                         </div>
 
@@ -929,72 +860,25 @@ export default function VenueHeritageLeaderboard() {
       {/* 4. VIEW 2: ML TUNING & DIAGNOSTICS */}
       {trainingReport && !isTraining && viewMode === 'analytics' && (
         <div className="space-y-6">
-          {/* ML Weight Sliders */}
-          <div className="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+          {/* Authentic Probabilities Notice */}
+          <div className="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="font-mono text-xs text-white font-bold uppercase">
-                🧠 TUNE MACHINE LEARNING FEATURE WEIGHTS:
+                MODEL PROBABILITIES &amp; FORECASTS
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
-                Adjusting weights immediately recalibrates Monte Carlo simulation
-              </span>
+              <a href="/predictor" className="text-[11px] font-mono text-cyan-400 hover:underline font-bold">
+                Open Validated Race Predictor →
+              </a>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-300">Track History Weight:</span>
-                  <span className="text-cyan-400 font-bold">{weightTrackHistory}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="20"
-                  max="70"
-                  value={weightTrackHistory}
-                  onChange={(e) => setWeightTrackHistory(parseInt(e.target.value))}
-                  className="w-full accent-cyan-400 cursor-pointer"
-                />
-                <p className="text-[10px] text-slate-500">How heavily previous races at this track dictate the projection.</p>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-300">Chassis &amp; Downforce Synergy:</span>
-                  <span className="text-amber-400 font-bold">{weightChassisSynergy}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="15"
-                  max="60"
-                  value={weightChassisSynergy}
-                  onChange={(e) => setWeightChassisSynergy(parseInt(e.target.value))}
-                  className="w-full accent-amber-400 cursor-pointer"
-                />
-                <p className="text-[10px] text-slate-500">Weight on constructor aero package fitting this circuit profile.</p>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-300">Current Season Form:</span>
-                  <span className="text-emerald-400 font-bold">{weightCurrentForm}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="15"
-                  max="50"
-                  value={weightCurrentForm}
-                  onChange={(e) => setWeightCurrentForm(parseInt(e.target.value))}
-                  className="w-full accent-emerald-400 cursor-pointer"
-                />
-                <p className="text-[10px] text-slate-500">Driver recent momentum across the active championship.</p>
-              </div>
-            </div>
+            <p className="text-xs font-sans text-slate-400 leading-relaxed">
+              Synthetic client-side Monte Carlo odds and arbitrary weighting sliders have been removed to maintain strict data integrity. This view strictly reports verified historical venue finishes and retirements.
+            </p>
           </div>
 
           {/* Model Ingestion Metadata */}
           <div className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 font-mono text-xs grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
-              <span className="text-slate-500 block text-[10px]">EDITIONS TRAINED</span>
+              <span className="text-slate-500 block text-[10px]">EDITIONS ANALYZED</span>
               <span className="text-white font-bold text-sm">{trainingReport.editionsTrained.length} Seasons</span>
             </div>
             <div>
@@ -1002,13 +886,15 @@ export default function VenueHeritageLeaderboard() {
               <span className="text-white font-bold text-sm">{trainingReport.totalLapsProcessed.toLocaleString()} Laps</span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[10px]">DRIVER STINTS ANALYZED</span>
-              <span className="text-white font-bold text-sm">{trainingReport.driverStintsAnalyzed} Stints</span>
+              <span className="text-slate-500 block text-[10px]">DRIVER ENTRIES ANALYZED</span>
+              <span className="text-white font-bold text-sm">{trainingReport.driverStintsAnalyzed} Entries</span>
             </div>
             <div>
               <span className="text-slate-500 block text-[10px]">POLE BENCHMARK</span>
               <span className="text-cyan-300 font-bold text-sm">
-                {Math.floor(trainingReport.poleBenchmarkLapSec / 60)}:{(trainingReport.poleBenchmarkLapSec % 60).toFixed(3)}
+                {trainingReport.poleBenchmarkLapSec !== null
+                  ? `${Math.floor(trainingReport.poleBenchmarkLapSec / 60)}:${(trainingReport.poleBenchmarkLapSec % 60).toFixed(3).padStart(6, '0')}`
+                  : '—'}
               </span>
             </div>
           </div>
@@ -1019,22 +905,22 @@ export default function VenueHeritageLeaderboard() {
       {trainingReport && !isTraining && viewMode === 'table' && (
         <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden shadow-2xl">
           <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/50 flex items-center justify-between font-mono text-xs">
-            <span className="font-bold text-white uppercase">ML PREDICTED CLASSIFICATION &amp; PROBABILITY MATRIX:</span>
-            <span className="text-slate-400">{trainingReport.monteCarloSimulationsRun} Monte Carlo Iterations</span>
+            <span className="font-bold text-white uppercase">HISTORICAL VENUE CLASSIFICATION &amp; RECORDS:</span>
+            <span className="text-slate-400">{trainingReport.editionsTrained.length} Completed Editions (No simulated odds)</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-sans">
               <thead>
                 <tr className="border-b border-slate-800/80 bg-slate-900/40 text-[11px] font-mono text-slate-400 uppercase">
-                  <th className="py-2.5 px-3 w-14 text-center">POS</th>
+                  <th className="py-2.5 px-3 w-14 text-center">RANK</th>
                   <th className="py-2.5 px-3">DRIVER</th>
                   <th className="py-2.5 px-3">CONSTRUCTOR</th>
-                  <th className="py-2.5 px-3 text-right">PROJ PACE</th>
-                  <th className="py-2.5 px-3 text-right">DELTA</th>
-                  <th className="py-2.5 px-3 text-center">WIN %</th>
-                  <th className="py-2.5 px-3 text-center">PODIUM %</th>
-                  <th className="py-2.5 px-3 text-center">ML SCORE</th>
+                  <th className="py-2.5 px-3 text-right">BEST QUALI</th>
+                  <th className="py-2.5 px-3 text-right">STARTS</th>
+                  <th className="py-2.5 px-3 text-center">WINS</th>
+                  <th className="py-2.5 px-3 text-center">AVG FINISH</th>
+                  <th className="py-2.5 px-3 text-center">MODEL ODDS</th>
                   <th className="py-2.5 px-3">FLAGGED RISKS / ANOMALIES</th>
                 </tr>
               </thead>
@@ -1075,19 +961,19 @@ export default function VenueHeritageLeaderboard() {
                       </td>
 
                       <td className="py-2.5 px-3 text-right text-slate-300">
-                        {p.deltaToPole}
+                        {p.trackStartsTrained}
                       </td>
 
                       <td className="py-2.5 px-3 text-center font-bold text-emerald-400">
-                        {p.winProbabilityPct}%
+                        {p.historicalWinCount}
                       </td>
 
                       <td className="py-2.5 px-3 text-center font-bold text-cyan-400">
-                        {p.podiumProbabilityPct}%
+                        {p.avgHistoricalFinish !== null ? `P${p.avgHistoricalFinish}` : '—'}
                       </td>
 
-                      <td className="py-2.5 px-3 text-center font-bold text-amber-300">
-                        {p.mlConfidenceScore}
+                      <td className="py-2.5 px-3 text-center text-slate-400 text-[10px]">
+                        <a href="/predictor" className="text-cyan-400 hover:underline">See Predictor</a>
                       </td>
 
                       <td className="py-2.5 px-3 text-[11px] text-amber-400 truncate max-w-xs">
@@ -1115,7 +1001,7 @@ export default function VenueHeritageLeaderboard() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono font-black text-xs">
-                  PROJECTED P{selectedDriverModal.projectedGridPosition}
+                  RANK #{selectedDriverModal.projectedGridPosition}
                 </span>
                 <span className="font-mono text-xs font-bold text-slate-400">#{selectedDriverModal.number}</span>
               </div>
@@ -1137,35 +1023,28 @@ export default function VenueHeritageLeaderboard() {
 
             <div className="space-y-3 font-mono text-xs">
               <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex justify-between items-center">
-                <span className="text-slate-400">ML Composite Score:</span>
-                <span className="font-bold text-amber-300 text-sm">{selectedDriverModal.mlConfidenceScore} / 100</span>
+                <span className="text-slate-400">Historical Starts (Archive Window):</span>
+                <span className="font-bold text-white text-sm">{selectedDriverModal.trackStartsTrained}</span>
               </div>
               <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex justify-between items-center">
-                <span className="text-slate-400">Projected Qualifying Pace:</span>
-                <span className="font-bold text-cyan-300">{selectedDriverModal.projectedLapTime} ({selectedDriverModal.deltaToPole})</span>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex justify-between items-center">
-                <span className="text-slate-400">Monte Carlo Simulation Odds:</span>
-                <span className="font-bold text-emerald-400">
-                  {selectedDriverModal.winProbabilityPct}% Win · {selectedDriverModal.podiumProbabilityPct}% Podium
+                <span className="text-slate-400">Historical Avg Finish / Grid:</span>
+                <span className="font-bold text-cyan-300">
+                  {selectedDriverModal.avgHistoricalFinish !== null ? `P${selectedDriverModal.avgHistoricalFinish}` : '—'}
+                  {' / '}
+                  {selectedDriverModal.avgGridPosition !== null ? `P${selectedDriverModal.avgGridPosition}` : '—'}
                 </span>
               </div>
-
-              {/* Feature Breakdown */}
-              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">ML FEATURE CONTRIBUTION:</span>
-                <div className="flex justify-between text-[11px] text-slate-300">
-                  <span>Track History Weight:</span>
-                  <span className="font-bold text-cyan-400">{selectedDriverModal.featureWeights.trackHistoryPct}%</span>
-                </div>
-                <div className="flex justify-between text-[11px] text-slate-300">
-                  <span>Chassis Package Synergy:</span>
-                  <span className="font-bold text-amber-400">{selectedDriverModal.featureWeights.chassisSynergyPct}%</span>
-                </div>
-                <div className="flex justify-between text-[11px] text-slate-300">
-                  <span>Current Season Form:</span>
-                  <span className="font-bold text-emerald-400">{selectedDriverModal.featureWeights.currentFormPct}%</span>
-                </div>
+              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex justify-between items-center">
+                <span className="text-slate-400">Wins / Retirements (Archive):</span>
+                <span className="font-bold text-emerald-400">
+                  {selectedDriverModal.historicalWinCount} Win · {selectedDriverModal.dnfCount} DNF
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex justify-between items-center">
+                <span className="text-slate-400">Win / Podium Probabilities:</span>
+                <a href="/predictor" className="font-bold text-cyan-400 hover:underline">
+                  Unavailable here — Open Predictor →
+                </a>
               </div>
 
               {/* Problem Flags */}

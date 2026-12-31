@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(false);
-  const [message, setMessage] = useState<string>('');
-  const [isError, setIsError] = useState<boolean>(false);
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
 
   const getURL = () => {
     let url =
@@ -32,11 +32,9 @@ export default function ForgotPasswordPage() {
     }
 
     setLoading(true);
-
     try {
       const redirectTo = `${getURL()}auth/callback?next=/update-password`;
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-
       if (error) {
         setIsError(true);
         setMessage(error.message);
@@ -46,120 +44,86 @@ export default function ForgotPasswordPage() {
       }
     } catch (err: unknown) {
       setIsError(true);
-      const errMsg = err instanceof Error ? err.message : 'An unexpected error occurred.';
-      setMessage(errMsg);
+      setMessage(err instanceof Error ? err.message : 'An unexpected error occurred.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="centered-login-screen" style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      width: '100%',
-      minHeight: '100dvh',
-      zIndex: 99999,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflowY: 'auto'
-    }}>
-      <div className="login-wallpaper-wrapper">
-        <div className="f1-ambient-flow-glow"></div>
-        <img 
-          src="/images/f1-login-car.png" 
-          alt="Formula 1 Car Wallpaper" 
-          className="login-wallpaper-img" 
+    <div className="relative min-h-[100dvh] w-full bg-[#05070A] text-white flex flex-col justify-between overflow-x-hidden">
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <img
+          src="/images/stitch/auth-garage.png"
+          alt="Stealth carbon racing car inside a dark pit garage"
+          className="w-full h-full object-cover object-left md:object-center opacity-75"
         />
-        <div className="login-wallpaper-overlay"></div>
+        <div className="absolute inset-0 bg-gradient-to-r from-[#05070A]/60 via-[#05070A]/55 to-[#05070A]/92" aria-hidden="true" />
       </div>
 
-      <div className="centered-login-card">
-        <div className="f1-spec-form-inner">
-          <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#E10600] to-[#8A0B00] flex items-center justify-center text-white font-black text-xs shadow-[0_0_12px_rgba(225,6,0,0.5)] border border-red-500/30">
-                F1
-              </div>
-              <div>
-                <div className="text-xs font-mono font-black text-white tracking-widest uppercase">
-                  PADDOCK TELEMETRY
-                </div>
-                <div className="text-[9.5px] font-mono text-cyan-400 tracking-wider">
-                  PASSWORD RECOVERY
-                </div>
-              </div>
-            </div>
-            <span className="px-2.5 py-1 rounded-full text-[9px] font-mono font-bold text-cyan-400 bg-cyan-950/60 border border-cyan-500/30">
-              RECOVERY
-            </span>
+      <header className="relative z-10 max-w-[1440px] w-full mx-auto px-6 py-6 flex items-center">
+        <Link href="/" className="flex items-center gap-2.5">
+          <span className="w-2.5 h-2.5 bg-[#FF1801] rounded-[2px] rotate-45 shrink-0" aria-hidden="true" />
+          <div className="flex flex-col">
+            <span className="font-display text-xl font-bold tracking-[0.06em] text-white leading-none">PADDOCK</span>
+            <span className="font-label text-[10px] font-semibold tracking-[0.16em] text-[#94A3B8] uppercase leading-none mt-1">— Beyond the Race.</span>
           </div>
+        </Link>
+      </header>
 
-          <div className="f1-spec-welcome">
-            <h1>RESET PASSWORD</h1>
-            <p>Enter your engineer email address to receive a secure recovery link</p>
+      <main className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex-1 flex items-center justify-center lg:justify-end">
+        <div className="w-full max-w-[420px] bg-[#0C1017]/92 border border-[#2E3746] rounded-[10px] p-6 sm:p-7 space-y-5">
+          <div>
+            <span className="font-telemetry text-[10px] font-bold uppercase tracking-widest text-[#00F0FF]">Password Recovery</span>
+            <h1 className="font-display text-[26px] font-bold text-white leading-tight mt-1">Reset password</h1>
+            <p className="font-body text-xs text-[#94A3B8] mt-1">
+              Enter your registered email address and we will send a secure recovery link.
+            </p>
           </div>
 
           {message && (
-            <div className={`f1-spec-error-banner ${isError ? 'error-mode' : 'success-mode'}`} style={{
-              padding: '12px 16px',
-              borderRadius: '8px',
-              marginBottom: '20px',
-              fontSize: '13px',
-              fontFamily: 'var(--font-mono)',
-              background: isError ? 'rgba(255, 59, 59, 0.15)' : 'rgba(0, 255, 156, 0.15)',
-              border: isError ? '1px solid rgba(255, 59, 59, 0.4)' : '1px solid rgba(0, 255, 156, 0.4)',
-              color: isError ? '#ff6b6b' : '#00ff9c'
-            }}>
+            <div className={`p-3 rounded-[6px] border text-xs font-body ${
+              isError ? 'bg-[#FF1801]/10 border-[#FF1801]/50 text-red-300' : 'bg-[#00FF9C]/10 border-[#00FF9C]/50 text-[#00FF9C]'
+            }`}>
               {message}
             </div>
           )}
 
-          <form onSubmit={handleResetRequest} className="f1-spec-form" autoComplete="off">
-            <div className="f1-spec-field">
-              <label htmlFor="resetEmail">EMAIL ADDRESS</label>
-              <input 
-                type="email" 
-                id="resetEmail" 
+          <form onSubmit={handleResetRequest} className="space-y-4" autoComplete="off">
+            <div className="space-y-1">
+              <label htmlFor="resetEmail" className="block font-label text-xs font-semibold text-white">Email address</label>
+              <input
+                id="resetEmail"
+                type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="engineer@paddock.f1"
+                placeholder="engineer@paddock.app"
                 required
                 disabled={loading}
-                autoComplete="off"
+                className="w-full h-11 px-3 bg-[#05070A] border border-[#2E3746] rounded-[6px] text-sm text-white placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#00F0FF]"
               />
             </div>
 
-            <div className="f1-spec-actions" style={{ marginTop: '24px' }}>
-              <button 
-                type="submit" 
-                className="spec-sign-in-btn"
-                disabled={loading}
-              >
-                {loading ? 'DISPATCHING RECOVERY LINK...' : 'SEND RECOVERY LINK'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-11 bg-[#FF1801] text-white font-label text-xs font-bold uppercase tracking-wider rounded-[6px] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            >
+              {loading ? 'Sending Recovery Link…' : 'Send Recovery Link'}
+            </button>
           </form>
 
-          <p className="f1-spec-footer" style={{ marginTop: '30px', textAlign: 'center' }}>
-            <Link 
-              href="/"
-              style={{
-                color: '#00ff9c',
-                fontSize: '14px',
-                textDecoration: 'none',
-                fontWeight: 600
-              }}
-            >
+          <p className="text-center text-xs text-[#94A3B8]">
+            <Link href="/" className="text-[#00F0FF] font-semibold hover:underline">
               ← Back to Sign In
             </Link>
           </p>
         </div>
-      </div>
+      </main>
+
+      <footer className="relative z-10 max-w-[1440px] w-full mx-auto px-6 py-5 text-[11px] font-telemetry font-bold uppercase tracking-[0.16em] text-[#94A3B8]">
+        <span>Performance</span> <span className="text-[#FF1801] mx-1">•</span> <span>Precision</span> <span className="text-[#FF1801] mx-1">•</span> <span>Intelligence</span>
+      </footer>
     </div>
   );
 }

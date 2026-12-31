@@ -21,30 +21,26 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { credential, email, name, picture } = body;
+    const { credential } = body;
 
-    let verifiedEmail = email;
-    let verifiedName = name;
-    let verifiedPicture = picture;
-
-    // Strict Google OAuth Token Verification (P-03 Resolution)
-    if (credential) {
-      const googleClaims = await verifyGoogleIDToken(credential);
-      if (!googleClaims) {
-        return NextResponse.json(
-          { success: false, message: 'Google OAuth verification failed. Invalid or expired token.' },
-          { status: 401 }
-        );
-      }
-      verifiedEmail = googleClaims.email;
-      verifiedName = googleClaims.name || verifiedEmail.split('@')[0];
-      verifiedPicture = googleClaims.picture || 'https://lh3.googleusercontent.com/a/default-user';
-    } else if (!email || !email.includes('@')) {
+    if (!credential || typeof credential !== 'string') {
       return NextResponse.json(
-        { success: false, message: 'OAuth Identity Verification Required: Valid Google Credential or Email missing.' },
-        { status: 400 }
+        { success: false, message: 'OAuth Identity Verification Required: Signed Google credential token is missing.' },
+        { status: 401 }
       );
     }
+
+    const googleClaims = await verifyGoogleIDToken(credential);
+    if (!googleClaims) {
+      return NextResponse.json(
+        { success: false, message: 'Google OAuth verification failed. Invalid, unverified, or expired token.' },
+        { status: 401 }
+      );
+    }
+
+    const verifiedEmail = googleClaims.email;
+    const verifiedName = googleClaims.name || verifiedEmail.split('@')[0];
+    const verifiedPicture = googleClaims.picture || undefined;
 
     const now = Math.floor(Date.now() / 1000);
     const expTime = now + (24 * 60 * 60);

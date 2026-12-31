@@ -9,6 +9,10 @@ export async function GET(request: Request) {
   const error_description = requestUrl.searchParams.get('error_description');
 
   const origin = requestUrl.origin;
+  const rawNext = requestUrl.searchParams.get('next') || '/';
+  // Strictly enforce safe same-origin relative redirect path (prevents open-redirect)
+  const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+  const redirectTarget = `${origin}${safeNext}`;
 
   if (error) {
     return NextResponse.redirect(`${origin}/?error=${encodeURIComponent(error_description || error || 'OAuth Failed')}`);
@@ -25,7 +29,9 @@ export async function GET(request: Request) {
       if (data?.user) {
         const email = data.user.email || '';
         const name = data.user.user_metadata?.full_name || data.user.user_metadata?.name || email.split('@')[0];
-        const picture = data.user.user_metadata?.avatar_url || data.user.user_metadata?.picture || 'https://lh3.googleusercontent.com/a/default-user';
+        const picture = data.user.user_metadata?.avatar_url || data.user.user_metadata?.picture || undefined;
+        const team = data.user.user_metadata?.team || 'Scuderia Ferrari / Paddock Telemetry';
+        const provider = data.user.app_metadata?.provider || 'google';
 
         const now = Math.floor(Date.now() / 1000);
         const expTime = now + (24 * 60 * 60);
@@ -35,15 +41,15 @@ export async function GET(request: Request) {
           name: name,
           email: email,
           picture: picture,
-          provider: 'google',
-          role: 'Google OAuth Verified Engineer',
-          team: 'Scuderia Ferrari / Paddock Telemetry',
+          provider: provider,
+          role: provider === 'google' ? 'Google OAuth Verified Engineer' : 'Paddock Verified Engineer',
+          team: team,
           iat: now,
           exp: expTime
         };
 
         const token = await signJWT(payload);
-        const response = NextResponse.redirect(origin);
+        const response = NextResponse.redirect(redirectTarget);
 
         response.cookies.set({
           name: 'paddock_auth_token',
@@ -63,6 +69,6 @@ export async function GET(request: Request) {
     }
   }
 
-  // Success / Default: Redirect to home page with NO query parameters
-  return NextResponse.redirect(origin);
+  // Success / Default: Redirect to target or home page with NO stale query parameters
+  return NextResponse.redirect(redirectTarget);
 }

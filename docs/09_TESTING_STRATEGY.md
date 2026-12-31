@@ -3,9 +3,9 @@
 | Metadata | Details |
 | :--- | :--- |
 | **Document ID** | `PADDOCK-TEST-009` |
-| **Version** | `1.0.0` (Production Baseline) |
-| **Status** | Approved / Active |
-| **Test Suites** | Unit, Load/Concurrency, Canvas Benchmarks, Static Route Audits |
+| **Version** | `1.1.0` (Updated December 2026) |
+| **Status** | Active |
+| **Test Suites** | 18 Vitest Suites (199 Tests), Python ML Pytest, Playwright Config, 38-Route Build |
 
 ---
 
@@ -29,21 +29,31 @@ graph TD
 
 ## 2. Automated Test Suites & Benchmark Inventory
 
-Paddock maintains **68 automated tests** across **10 test suites** executed via Vitest (`npm test`):
+Paddock maintains **199 automated tests** across **18 Vitest test suites** executed via `npm test` inside `paddock/`:
 
-| Test Suite | File Path | Tests | Coverage & Scope | Duration |
-| :--- | :--- | :---: | :--- | :---: |
-| **Race Predictor API & Routing** | [`tests/racePredictorApi.test.ts`](../tests/racePredictorApi.test.ts) | 16 | Endpoint caching, rate limiting, post-qualifying status gating, hash generation, and Jolpica verification | ~8.4s |
-| **Telemetry & Lap Processing** | [`tests/lapProcessing.test.ts`](../tests/lapProcessing.test.ts) | 9 | Unshifted discrete lap alignment, clean pace arithmetic, outlier exclusions, pit stop parsing, delta calculation | ~3ms |
-| **Predictor Training Dataset** | [`tests/predictorDataset.test.ts`](../tests/predictorDataset.test.ts) | 9 | Feature extraction, 2026 driver grid rosters, aerodynamic indices, zero NaN/null safety | ~360ms |
-| **Predictor Frontend Components** | [`tests/predictorFrontend.test.ts`](../tests/predictorFrontend.test.ts) | 8 | Probability table rendering, mobile card collapse, winner projection banner, explanation weights | ~2ms |
-| **Supabase RLS & Auth Security** | [`tests/securityAndRls.test.ts`](../tests/securityAndRls.test.ts) | 9 | Row Level Security policies, unauthenticated queries, profile mutations, cookie verification | ~3ms |
-| **Predictor ML Consensus Model** | [`tests/predictorModel.test.ts`](../tests/predictorModel.test.ts) | 4 | Feature normalization, consensus probability 100.0% sum constraint, podium distribution calibration | ~10ms |
-| **Mathematical Concurrency Load**| [`tests/benchmarks/load-test.test.ts`](../tests/benchmarks/load-test.test.ts) | 2 | 1,000-iteration throughput benchmarks across lap algorithms and Web Crypto HS256 tokens | ~116ms |
-| **Driver Media & Assets Service** | [`tests/driverMediaService.test.ts`](../tests/driverMediaService.test.ts) | 6 | Fallback media mappings, livery constructor themes, high-res driver headshots | ~2ms |
-| **Server-Only Web Crypto JWT** | [`tests/jwt.test.ts`](../tests/jwt.test.ts) | 4 | Server-only HS256 token generation, signature validation, expiration checking | ~3ms |
-| **2D Circuit Coordinate Transform**| [`tests/circuitTransform.test.ts`](../tests/circuitTransform.test.ts) | 1 | Aspect-ratio projection, auto-settle rotation, 5-pass chicane collision relaxation | ~1ms |
-| **Total Test Baseline** | **10 Suites** | **68 Tests** | **100% Passing (Vitest 2.1.9)** | **~9.0s** |
+| Test Suite | File Path | Tests |
+| :--- | :--- | :---: |
+| Safe Snapshot & Calendar Remediation | [`tests/safeSnapshotAndCalendar.test.ts`](../tests/safeSnapshotAndCalendar.test.ts) | 30 |
+| Cross-Language Snapshot Contract | [`tests/crossLanguageSnapshotContract.test.ts`](../tests/crossLanguageSnapshotContract.test.ts) | 25 |
+| Race Predictor API & Routing | [`tests/racePredictorApi.test.ts`](../tests/racePredictorApi.test.ts) | 22 |
+| Phase 4F.5 E2E Verification | [`tests/phase_4f_5_e2e_verification.test.ts`](../tests/phase_4f_5_e2e_verification.test.ts) | 18 |
+| Phase 4F.6 Visual & Functional QA | [`tests/phase_4f_6_visual_functional_qa.test.tsx`](../tests/phase_4f_6_visual_functional_qa.test.tsx) | 18 |
+| Predictor Frontend Components | [`tests/predictorFrontend.test.ts`](../tests/predictorFrontend.test.ts) | 15 |
+| Data Integrity Regressions | [`tests/dataIntegrityRegressions.test.ts`](../tests/dataIntegrityRegressions.test.ts) | 11 |
+| Telemetry & Lap Processing | [`tests/lapProcessing.test.ts`](../tests/lapProcessing.test.ts) | 9 |
+| Predictor Training Dataset | [`tests/predictorDataset.test.ts`](../tests/predictorDataset.test.ts) | 9 |
+| Supabase RLS & Auth Security | [`tests/securityAndRls.test.ts`](../tests/securityAndRls.test.ts) | 9 |
+| Driver Media & Transfer Engine | [`tests/driverMediaService.test.ts`](../tests/driverMediaService.test.ts) | 6 |
+| Paddock Hybrid Motion System | [`tests/motionSystem.test.ts`](../tests/motionSystem.test.ts) | 5 |
+| Season Rollover Logic | [`tests/seasonRollover.test.ts`](../tests/seasonRollover.test.ts) | 5 |
+| Server-Only Web Crypto JWT | [`tests/jwt.test.ts`](../tests/jwt.test.ts) | 4 |
+| Predictor ML Consensus Model | [`tests/predictorModel.test.ts`](../tests/predictorModel.test.ts) | 4 |
+| 2D Circuit Coordinate Transform | [`tests/circuitTransform.test.ts`](../tests/circuitTransform.test.ts) | 4 |
+| 2027 Calendar Verification | [`tests/calendar2027.test.ts`](../tests/calendar2027.test.ts) | 3 |
+| Mathematical Concurrency Load | [`tests/benchmarks/load-test.test.ts`](../tests/benchmarks/load-test.test.ts) | 2 |
+| **Total Test Baseline** | **18 Suites** | **199 Tests (100% Passing — Vitest 2.1.9)** |
+
+Browser E2E specs are configured via [`playwright.config.ts`](../playwright.config.ts) (`testDir: './tests/e2e'`, excluded from `vitest.config.ts` and `tsconfig.json`).
 
 ### Benchmark Suite Results (1,000 Operations Sample)
 ```text
@@ -90,16 +100,9 @@ To validate 60 FPS render stability without anecdotal claims, measurements were 
 ## 4. Static Compilation & Production Build Verification
 
 The codebase undergoes regular full-compilation verification to ensure type safety and error-free builds:
-- **TypeScript 5 Compilation**: Enforces `strict: true` with zero `any` leaks on core telemetry types.
-- **Static Page Compilation**: 23 out of 23 routes compile into static / server-rendered pages without errors:
-  - Landing & Command Center (`/`)
-  - Track Gallery & Reconnaissance (`/gallery`)
-  - 60fps Race Replay Engine (`/replay`)
-  - Teammate Battle Portal (`/teammates`)
-  - Telemetry Overlay Lab (`/lab`)
-  - Live Tracker (`/tracker`)
-  - Authentication Journey (`/auth`, `/forgot-password`, `/update-password`)
-  - Compliance & Legal (`/privacy`, `/terms`, `/cookies`, `/security`, `/accessibility`, `/acceptable-use`, `/disclaimer`)
+- **TypeScript 5 Compilation**: Enforces `strict: true` — `npx tsc --noEmit` exits `0`.
+- **Production Route Compilation**: **38 out of 38** Next.js routes compile cleanly via `next build --webpack` (static + dynamic App Router & API routes).
+- **ESLint Status**: `npm run lint` currently has pre-existing findings (`15` errors / `36` warnings) tracked as deferred cleanup.
 
 ---
 

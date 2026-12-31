@@ -435,7 +435,8 @@ describe('Phase 3C.4F.6 — Visual & Functional QA Verification', () => {
 
     it('renders loading skeleton', () => {
       const skeletonHtml = renderToString(<PredictorLoadingSkeleton />);
-      expect(skeletonHtml).toContain('animate-pulse');
+      expect(skeletonHtml).toContain('pk-skel');
+      expect(skeletonHtml).toContain('role="status"');
     });
 
     it('renders error state with retry action', () => {

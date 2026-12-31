@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { LiveDriver } from '../../lib/liveTelemetryService';
 import { getTeamColor } from '../../utils/api';
+import { ChartDrawReveal, InteractiveCard, ProgressRing, RollingCounter } from '../ui/Motion';
 
 interface LiveCarTelemetryProps {
   drivers: LiveDriver[];
@@ -33,12 +34,14 @@ export const LiveCarTelemetry: React.FC<LiveCarTelemetryProps> = ({
       <div className="p-3 bg-[#0D121F] rounded-xl border border-slate-800">
         <div className="flex justify-between items-center text-[10px] text-slate-400 font-bold mb-1">
           <span>{label}</span>
-          <span className="text-white font-mono">{value} {unit}</span>
+          <span className="text-white font-mono">
+            <RollingCounter value={value} suffix={unit ? ` ${unit}` : ''} durationMs={360} />
+          </span>
         </div>
         <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
           <div
             style={{ width: `${pct}%`, backgroundColor: color }}
-            className="h-full rounded-full transition-all duration-300"
+            className="h-full rounded-full pk-progress-bar"
           />
         </div>
       </div>
@@ -48,10 +51,20 @@ export const LiveCarTelemetry: React.FC<LiveCarTelemetryProps> = ({
   const renderDriverTelemetryCard = (driver: LiveDriver | null, role: 'PRIMARY' | 'COMPARISON', borderCol: string) => {
     if (!driver) return null;
     const t = driver.telemetry;
+    if (!t) {
+      return (
+        <div className={`p-4 bg-[#0D121F] rounded-xl border-2 ${borderCol} flex-1 flex flex-col justify-center items-center text-center min-h-[200px]`}>
+          <span className="text-xs font-black text-white uppercase font-display">{driver.name} (#{driver.number})</span>
+          <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+            Live car telemetry stream (speed, throttle, brake, gear, RPM, DRS) is unavailable for this driver outside an active telemetry channel.
+          </p>
+        </div>
+      );
+    }
     const teamColor = getTeamColor(driver.teamId);
 
     return (
-      <div className={`p-4 bg-[#0D121F] rounded-xl border-2 ${borderCol} flex-1`}>
+      <InteractiveCard tilt spotlight maxTiltDeg={2.5} className={`p-4 bg-[#0D121F] rounded-xl border-2 ${borderCol} flex-1`}>
         {/* Driver identity */}
         <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
           <div className="flex items-center gap-2.5">
@@ -76,22 +89,27 @@ export const LiveCarTelemetry: React.FC<LiveCarTelemetryProps> = ({
 
         {/* Big Speed & Gear Hero Gauge */}
         <div className="grid grid-cols-2 gap-3 mb-3">
-          <div className="p-3 bg-[#070A10] rounded-xl border border-slate-800 text-center">
-            <span className="text-[10px] text-slate-400 uppercase font-bold block mb-0.5">CAR SPEED</span>
-            <div className="text-3xl font-black text-white font-mono tracking-tight">
-              {t.speed} <span className="text-xs text-cyan-400">KM/H</span>
-            </div>
+          <div className="p-3 bg-[#070A10] rounded-xl border border-slate-800 flex flex-col items-center justify-center gap-1">
+            <ProgressRing
+              value={t.speed}
+              max={370}
+              size={64}
+              strokeWidth={4.5}
+              color="#00F0FF"
+              label={String(Math.round(t.speed))}
+              sublabel="KM/H"
+            />
           </div>
-          <div className="p-3 bg-[#070A10] rounded-xl border border-slate-800 text-center">
+          <div className="p-3 bg-[#070A10] rounded-xl border border-slate-800 flex flex-col items-center justify-center text-center">
             <span className="text-[10px] text-slate-400 uppercase font-bold block mb-0.5">CURRENT GEAR</span>
-            <div className="text-3xl font-black text-amber-400 font-mono tracking-tight">
-              {t.gear > 0 ? `GEAR ${t.gear}` : 'NEUTRAL'}
+            <div className="text-2xl font-black text-amber-400 font-mono tracking-tight">
+              <RollingCounter value={t.gear > 0 ? t.gear : null} prefix="G" fallback="N" durationMs={320} />
             </div>
           </div>
         </div>
 
         {/* Live Gauges: Throttle, Brake, RPM, DRS */}
-        <div className="space-y-2.5">
+        <ChartDrawReveal revisionKey={`${role}_${driver.number}`} className="space-y-2.5">
           {renderGauge('THROTTLE APPLICATION', t.throttle, 100, '%', '#10B981')}
           {renderGauge('BRAKE PRESSURE', t.brake, 100, '%', '#EF4444')}
           {renderGauge('ENGINE SPEED (RPM)', t.rpm, 13000, 'RPM', '#38BDF8')}
@@ -107,13 +125,13 @@ export const LiveCarTelemetry: React.FC<LiveCarTelemetryProps> = ({
               {t.drs === 1 ? 'DRS OPEN 🟢' : 'DRS CLOSED ⚪'}
             </span>
           </div>
-        </div>
+        </ChartDrawReveal>
 
         {/* Telemetry packet timestamp */}
         <div className="mt-3 pt-2 border-t border-slate-800 text-[9px] text-slate-500 text-right">
           SOURCE TIMESTAMP: {t.date || new Date().toISOString()}
         </div>
-      </div>
+      </InteractiveCard>
     );
   };
 

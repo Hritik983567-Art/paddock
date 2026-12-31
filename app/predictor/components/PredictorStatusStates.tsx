@@ -1,5 +1,8 @@
 "use client";
 
+import { SkeletonPredictorView } from "../../components/ui/Skeleton";
+import { InteractiveCard } from "../../components/ui/Motion";
+
 interface QualifyingNotCompletedProps {
   raceName: string;
   season: string;
@@ -16,7 +19,10 @@ export function QualifyingNotCompletedState({
   onRunSimulation,
 }: QualifyingNotCompletedProps) {
   return (
-    <div className="relative z-10 stitch-card-machined rounded-2xl p-6 sm:p-10 shadow-2xl my-6">
+    <div
+      style={{ "--pk-stagger-idx": 0 } as React.CSSProperties}
+      className="pk-stagger relative z-10 stitch-card-machined rounded-2xl p-6 sm:p-10 shadow-2xl my-6"
+    >
       {/* Header Strip */}
       <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-6 text-[10px] font-mono tracking-wider text-slate-400">
         <div className="flex items-center gap-2">
@@ -68,47 +74,65 @@ export function QualifyingNotCompletedState({
 
         {/* 3 Telemetry Clarification Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-6 text-left">
-          <div className="bg-[#101722] border border-amber-500/20 rounded-xl p-4 shadow-md">
-            <div className="flex items-center gap-2 mb-1.5 text-amber-400">
+          <InteractiveCard
+            tilt
+            spotlight
+            maxTiltDeg={3.5}
+            style={{ "--pk-stagger-idx": 1 } as React.CSSProperties}
+            className="pk-stagger bg-[#101722] border border-amber-500/20 rounded-xl p-4 shadow-md"
+          >
+            <div className="relative z-10 flex items-center gap-2 mb-1.5 text-amber-400">
               <span className="text-base">🚦</span>
               <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-white">
                 Starting Grid Pending
               </h4>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed font-sans">
-              Driver positions (P1–P20) cannot be known before Saturday.
+            <p className="relative z-10 text-xs text-slate-300 leading-relaxed font-sans">
+              Driver positions cannot be known before Saturday.
               Qualifying crashes, mechanical issues, or engine penalties change
               the starting order.
             </p>
-          </div>
+          </InteractiveCard>
 
-          <div className="bg-[#101722] border border-[#00F0FF]/20 rounded-xl p-4 shadow-md">
-            <div className="flex items-center gap-2 mb-1.5 text-[#00F0FF]">
+          <InteractiveCard
+            tilt
+            spotlight
+            maxTiltDeg={3.5}
+            style={{ "--pk-stagger-idx": 2 } as React.CSSProperties}
+            className="pk-stagger bg-[#101722] border border-[#00F0FF]/20 rounded-xl p-4 shadow-md"
+          >
+            <div className="relative z-10 flex items-center gap-2 mb-1.5 text-[#00F0FF]">
               <span className="text-base">🎯</span>
               <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-white">
                 Why Positions are Held
               </h4>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed font-sans">
+            <p className="relative z-10 text-xs text-slate-300 leading-relaxed font-sans">
               In modern F1, starting on the front row dictates over 75% of race
               outcomes. Predicting before qualifying produces speculative
               guesswork.
             </p>
-          </div>
+          </InteractiveCard>
 
-          <div className="bg-[#101722] border border-[#00FF9C]/20 rounded-xl p-4 shadow-md">
-            <div className="flex items-center gap-2 mb-1.5 text-[#00FF9C]">
+          <InteractiveCard
+            tilt
+            spotlight
+            maxTiltDeg={3.5}
+            style={{ "--pk-stagger-idx": 3 } as React.CSSProperties}
+            className="pk-stagger bg-[#101722] border border-[#00FF9C]/20 rounded-xl p-4 shadow-md"
+          >
+            <div className="relative z-10 flex items-center gap-2 mb-1.5 text-[#00FF9C]">
               <span className="text-base">⚡</span>
               <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-white">
                 Unlocks Post-Quali
               </h4>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed font-sans">
-              Once Saturday concludes, the full 20-driver starting grid, flying
+            <p className="relative z-10 text-xs text-slate-300 leading-relaxed font-sans">
+              Once Saturday concludes, the full starting grid, flying
               lap deltas to pole, and calibrated win probabilities unlock
               immediately.
             </p>
-          </div>
+          </InteractiveCard>
         </div>
 
         {/* Action Buttons: Run Simulation & Explore Past Records */}
@@ -116,11 +140,11 @@ export function QualifyingNotCompletedState({
           {onRunSimulation && (
             <button
               onClick={onRunSimulation}
-              aria-label="Run calibrated 2026 pre-race simulation"
-              className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-mono font-bold uppercase tracking-wider bg-gradient-to-r from-[#00F0FF]/20 to-[#00FF9C]/20 hover:from-[#00F0FF]/30 hover:to-[#00FF9C]/30 text-white border border-[#00F0FF]/50 hover:border-[#00FF9C]/80 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00FF9C] transition-all duration-200 flex items-center gap-2 shadow-lg shadow-[#00F0FF]/10"
+              aria-label={`Run calibrated ${season} pre-race simulation`}
+              className="pk-press-squash cursor-pointer min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-mono font-bold uppercase tracking-wider bg-gradient-to-r from-[#00F0FF]/20 to-[#00FF9C]/20 hover:from-[#00F0FF]/30 hover:to-[#00FF9C]/30 text-white border border-[#00F0FF]/50 hover:border-[#00FF9C]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00FF9C] transition-all duration-200 flex items-center gap-2 shadow-lg shadow-[#00F0FF]/10"
             >
               <span className="text-[#00FF9C]">⚡</span>
-              <span>Run 2026 Grid Simulation (Provisional)</span>
+              <span>Run {season} Grid Simulation (Provisional)</span>
             </button>
           )}
 
@@ -141,22 +165,8 @@ export function QualifyingNotCompletedState({
 
 export function PredictorLoadingSkeleton() {
   return (
-    <div className="space-y-6 my-6 animate-pulse">
-      {/* Header skeleton */}
-      <div className="h-28 rounded-2xl stitch-card-machined border-white/10" />
-
-      {/* Hero winner skeleton */}
-      <div className="h-44 rounded-2xl stitch-card-machined border-white/10" />
-
-      {/* Table skeleton */}
-      <div className="h-96 rounded-2xl stitch-card-machined border-white/10 p-6 space-y-4">
-        <div className="h-6 w-1/3 bg-[#131A26] rounded-lg" />
-        <div className="space-y-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-10 bg-[#131A26]/60 rounded-lg" />
-          ))}
-        </div>
-      </div>
+    <div className="my-4">
+      <SkeletonPredictorView />
     </div>
   );
 }

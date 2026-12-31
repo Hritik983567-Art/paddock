@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSeason } from '../contexts/SeasonContext';
 import { getJSON, fetchAllPaged, API_BASE, getTeamColor, NATIONALITY_FLAGS, fetchWikipediaDriverImage } from '../utils/api';
 import { DriverFaceCard } from '../components/ui/DriverFaceCard';
+import { Skeleton, SkeletonProfileCard, SkeletonStandingsTable, SkeletonChartPanel } from '../components/ui/Skeleton';
 import { getDriverMediaProfile } from '../lib/driverMediaService';
 import { getCanonicalErgastDriverId, getHistoricalDriverBenchmark, HistoricalDriverBenchmark } from '../lib/historicalDriversData';
 
@@ -64,12 +65,14 @@ interface DriverProfile {
 }
 
 export default function DriversPage() {
-  const { selectedSeason } = useSeason();
+  const { selectedSeason, activeSeason } = useSeason();
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [selectedDriverId, setSelectedDriverId] = useState('');
   
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState('');
+  const [listNotice, setListNotice] = useState('');
+  const [reloadNonce, setReloadNonce] = useState(0);
   
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [profileError, setProfileError] = useState('');
@@ -97,11 +100,34 @@ export default function DriversPage() {
 
   // Load drivers list for the selected season or complete F1 history
   useEffect(() => {
+    const OFFICIAL_2027_DRIVER_IDS = [
+      'russell', 'antonelli', 'leclerc', 'hamilton', 'norris', 'piastri', 'max_verstappen', 'hadjar',
+      'lawson', 'lindblad', 'gasly', 'colapinto', 'albon', 'sainz', 'alonso', 'stroll',
+      'bearman', 'camara', 'hulkenberg', 'bortoleto', 'perez', 'bottas'
+    ];
+
+    const buildFallbackDrivers = (): Driver[] =>
+      OFFICIAL_2027_DRIVER_IDS.map(id => {
+        const media = getDriverMediaProfile(id, selectedSeason);
+        const parts = media.name.split(' ');
+        return {
+          driverId: id,
+          givenName: parts[0] || media.name,
+          familyName: parts.slice(1).join(' ') || id,
+          permanentNumber: media.number !== '—' ? media.number : '',
+          nationality: media.nationality,
+          code: media.code,
+          url: `https://en.wikipedia.org/wiki/${encodeURIComponent(media.name)}`
+        };
+      });
+
     async function loadDriverList() {
       setLoadingList(true);
       setListError('');
+      setListNotice('');
       setProfile(null);
       setStatViewMode(allHistoryMode ? 'career' : 'season');
+      let anyNetworkError = false;
       try {
         let list: Driver[] = [];
 
@@ -118,6 +144,7 @@ export default function DriversPage() {
               list = standings.map(s => s.Driver);
             }
           } catch (e) {
+            anyNetworkError = true;
             console.error('Driver standings fetch failed:', e);
           }
 
@@ -139,6 +166,7 @@ export default function DriversPage() {
                 list = Array.from(driverMap.values());
               }
             } catch (e) {
+              anyNetworkError = true;
               console.error('Race results fetch failed:', e);
             }
           }
@@ -147,31 +175,20 @@ export default function DriversPage() {
             try {
               list = await fetchAllPaged<Driver>(`${API_BASE}/${selectedSeason}/drivers.json`, 'DriverTable', 'Drivers');
             } catch (e) {
+              anyNetworkError = true;
               console.warn('Season driver fetch failed, using fallback roster:', e);
             }
           }
         }
 
         if (list.length === 0) {
-          const FALLBACK_DRIVER_IDS = [
-            'hamilton', 'max_verstappen', 'leclerc', 'norris', 'piastri', 'russell', 'sainz', 'perez',
-            'alonso', 'gasly', 'ocon', 'stroll', 'tsunoda', 'albon', 'hulkenberg', 'bottas',
-            'magnussen', 'zhou', 'ricciardo', 'lawson', 'bearman', 'antonelli', 'doohan', 'hadjar', 'bortoleto'
-          ];
-          list = FALLBACK_DRIVER_IDS.map(id => {
-            const media = getDriverMediaProfile(id, selectedSeason);
-            const parts = media.name.split(' ');
-            return {
-              driverId: id,
-              givenName: parts[0] || media.name,
-              familyName: parts.slice(1).join(' ') || id,
-              permanentNumber: media.number !== '—' ? media.number : '',
-              nationality: media.nationality,
-              code: media.code,
-              url: `https://en.wikipedia.org/wiki/${encodeURIComponent(media.name)}`
-            };
-          });
-          setListError('Notice: Offline / Network server issue detected — displaying cached roster.');
+          list = buildFallbackDrivers();
+          const isPreSeason = !allHistoryMode && Number(selectedSeason) >= Number(activeSeason);
+          if (isPreSeason && !anyNetworkError) {
+            setListNotice(`Official ${selectedSeason} FIA entry list (${list.length} confirmed drivers, 11 teams) — live standings & ${selectedSeason} stats activate after Round 1.`);
+          } else {
+            setListError('Offline / Network server issue detected — displaying cached 2027 roster.');
+          }
         }
 
         setDrivers(list);
@@ -185,24 +202,8 @@ export default function DriversPage() {
           : (err.message || 'Couldn\'t load drivers.');
         setListError(msg);
 
-        // Populate fallback list on error so UI remains usable
-        const FALLBACK_DRIVER_IDS = [
-          'hamilton', 'max_verstappen', 'leclerc', 'norris', 'piastri', 'russell', 'sainz', 'perez',
-          'alonso', 'gasly', 'ocon', 'stroll', 'tsunoda', 'albon', 'hulkenberg', 'bottas'
-        ];
-        const fallbackList: Driver[] = FALLBACK_DRIVER_IDS.map(id => {
-          const media = getDriverMediaProfile(id, selectedSeason);
-          const parts = media.name.split(' ');
-          return {
-            driverId: id,
-            givenName: parts[0] || media.name,
-            familyName: parts.slice(1).join(' ') || id,
-            permanentNumber: media.number !== '—' ? media.number : '',
-            nationality: media.nationality,
-            code: media.code,
-            url: `https://en.wikipedia.org/wiki/${encodeURIComponent(media.name)}`
-          };
-        });
+        // Populate unified 2027 fallback list on error so UI remains usable
+        const fallbackList = buildFallbackDrivers();
         setDrivers(fallbackList);
         if (fallbackList.length > 0 && !selectedDriverId) {
           setSelectedDriverId(fallbackList[0].driverId);
@@ -212,7 +213,7 @@ export default function DriversPage() {
       }
     }
     loadDriverList();
-  }, [selectedSeason, allHistoryMode]);
+  }, [selectedSeason, activeSeason, allHistoryMode, reloadNonce]);
 
   const loadProfile = async () => {
     if (!selectedDriverId) return;
@@ -575,15 +576,26 @@ export default function DriversPage() {
           </p>
         </div>
         
+        {listNotice && !listError && (
+          <div className="mb-4 p-3.5 rounded-xl bg-cyan-950/40 border border-cyan-500/40 text-cyan-200 font-mono text-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span>🏁 {listNotice}</span>
+            <button
+              type="button"
+              onClick={() => setReloadNonce(n => n + 1)}
+              className="px-3 py-1.5 bg-[#141923] hover:bg-[#1E2634] border border-cyan-500/40 text-cyan-300 font-bold rounded-lg text-[11px] uppercase tracking-wider shrink-0 transition-colors cursor-pointer"
+            >
+              ↻ Check FIA Feed
+            </button>
+          </div>
+        )}
+
         {listError && (
           <div className="mb-4 p-3.5 rounded-xl bg-amber-950/70 border border-amber-600/60 text-amber-300 font-mono text-xs flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
             <span>⚠️ {listError}</span>
             <button
-              onClick={() => {
-                setListError('');
-                setLoadingList(true);
-              }}
-              className="px-3.5 py-1.5 bg-amber-900 hover:bg-amber-800 text-white font-bold rounded-lg text-xs uppercase tracking-wider shrink-0 transition-colors shadow"
+              type="button"
+              onClick={() => setReloadNonce(n => n + 1)}
+              className="px-3.5 py-1.5 bg-amber-900 hover:bg-amber-800 text-white font-bold rounded-lg text-xs uppercase tracking-wider shrink-0 transition-colors shadow cursor-pointer"
             >
               ⚡ Retry Server Sync
             </button>
@@ -591,7 +603,10 @@ export default function DriversPage() {
         )}
 
         {loadingList ? (
-          <div className="loading">Loading driver list…</div>
+          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+            <Skeleton className="h-11 flex-1" />
+            <Skeleton className="h-11 w-40" subtle />
+          </div>
         ) : (
           <div className="space-y-4 mb-6">
             {/* DRIVER PICKER & ROSTER MODE TOGGLE */}
@@ -702,7 +717,11 @@ export default function DriversPage() {
         )}
 
         {loadingProfile && (
-          <div id="drvBody" className="loading">Pulling career archive (paging through every season)…</div>
+          <div id="drvBody" className="space-y-4 py-2">
+            <SkeletonProfileCard />
+            <SkeletonChartPanel height="h-[180px]" variant="bars" />
+            <SkeletonStandingsTable rows={6} />
+          </div>
         )}
 
         {profileError && (

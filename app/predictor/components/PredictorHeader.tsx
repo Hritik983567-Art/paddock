@@ -41,25 +41,24 @@ export default function PredictorHeader({
   onSelectRound,
 }: PredictorHeaderProps) {
   return (
-    <header className="stitch-card-machined relative z-10 p-5 sm:p-6 rounded-2xl mb-8 shadow-2xl overflow-hidden">
+    <header className="bg-[#0C1017] border border-[#2E3746] relative z-10 p-5 sm:p-6 rounded-[6px] mb-6 overflow-hidden">
       {/* Telemetry Header Strip */}
-      <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-white/10 text-[11px] font-mono text-slate-400">
-        <div className="flex items-center gap-2.5">
-          <span className="w-2 h-2 rounded-full bg-[#00FF9C] shadow-[0_0_8px_#00FF9C] animate-pulse"></span>
-          <span className="font-bold text-white tracking-wider uppercase">
-            AI Race Prediction Engine
+      <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-[#2E3746] text-[11px] font-telemetry text-[#94A3B8]">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-[#00F0FF] tracking-wider uppercase">
+            Formula 1 Race Forecast &amp; Grid Challenge
           </span>
-          <span className="hidden sm:inline text-slate-600">•</span>
-          <span className="hidden sm:inline text-cyan-400 font-medium">
+          <span className="hidden sm:inline text-[#2E3746]">•</span>
+          <span className="hidden sm:inline text-[#94A3B8]">
             Calibrated Telemetry Model
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="data-chip px-2.5 py-0.5 text-[10px] text-emerald-300 font-bold border-emerald-500/40">
+          <span className="px-2 py-0.5 rounded-[4px] bg-[#141923] border border-[#00FF9C]/40 text-[10px] text-[#00FF9C] font-bold">
             FIA LIVE TELEMETRY
           </span>
-          <span className="data-chip px-2.5 py-0.5 text-[10px] text-amber-400 font-bold border-amber-500/40 hidden md:inline-flex">
-            VERIFIED SESSION
+          <span className="px-2 py-0.5 rounded-[4px] bg-[#141923] border border-[#FFB800]/40 text-[10px] text-[#FFB800] font-bold hidden md:inline-flex">
+            POST-QUALIFYING GATE
           </span>
         </div>
       </div>

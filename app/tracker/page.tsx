@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSeason } from '../contexts/SeasonContext';
 import { getJSON, API_BASE, getTeamColor, fetchCircuitWeather, WeatherData } from '../utils/api';
 import CircuitMap from '../components/CircuitMap';
+import { Skeleton, SkeletonCircuitMap, SkeletonStandingsTable } from '../components/ui/Skeleton';
 
 interface RoundItem {
   round: string;
@@ -75,17 +76,19 @@ function generateFallbackRaceData(round: string, selectedRaceObj?: RoundItem) {
     { code: 'VER', givenName: 'Max', familyName: 'Verstappen', driverId: 'max_verstappen', constructorId: 'red_bull', name: 'Oracle Red Bull Racing' },
     { code: 'HAD', givenName: 'Isack', familyName: 'Hadjar', driverId: 'hadjar', constructorId: 'red_bull', name: 'Oracle Red Bull Racing' },
     { code: 'GAS', givenName: 'Pierre', familyName: 'Gasly', driverId: 'gasly', constructorId: 'alpine', name: 'Alpine F1 Team' },
-    { code: 'LAW', givenName: 'Liam', familyName: 'Lawson', driverId: 'lawson', constructorId: 'rb', name: 'RB Formula One Team' },
+    { code: 'COL', givenName: 'Franco', familyName: 'Colapinto', driverId: 'colapinto', constructorId: 'alpine', name: 'Alpine F1 Team' },
+    { code: 'LAW', givenName: 'Liam', familyName: 'Lawson', driverId: 'lawson', constructorId: 'rb', name: 'Visa Cash App Racing Bulls' },
+    { code: 'LIN', givenName: 'Arvid', familyName: 'Lindblad', driverId: 'lindblad', constructorId: 'rb', name: 'Visa Cash App Racing Bulls' },
     { code: 'BEA', givenName: 'Oliver', familyName: 'Bearman', driverId: 'bearman', constructorId: 'haas', name: 'Haas F1 Team' },
+    { code: 'CAM', givenName: 'Rafael', familyName: 'Câmara', driverId: 'camara', constructorId: 'haas', name: 'Haas F1 Team' },
     { code: 'SAI', givenName: 'Carlos', familyName: 'Sainz', driverId: 'sainz', constructorId: 'williams', name: 'Williams Racing' },
     { code: 'ALB', givenName: 'Alex', familyName: 'Albon', driverId: 'albon', constructorId: 'williams', name: 'Williams Racing' },
     { code: 'ALO', givenName: 'Fernando', familyName: 'Alonso', driverId: 'alonso', constructorId: 'aston_martin', name: 'Aston Martin Aramco' },
+    { code: 'STR', givenName: 'Lance', familyName: 'Stroll', driverId: 'stroll', constructorId: 'aston_martin', name: 'Aston Martin Aramco' },
     { code: 'BOT', givenName: 'Valtteri', familyName: 'Bottas', driverId: 'bottas', constructorId: 'cadillac', name: 'Cadillac F1 Team' },
     { code: 'PER', givenName: 'Sergio', familyName: 'Perez', driverId: 'perez', constructorId: 'cadillac', name: 'Cadillac F1 Team' },
     { code: 'BOR', givenName: 'Gabriel', familyName: 'Bortoleto', driverId: 'bortoleto', constructorId: 'audi', name: 'Audi F1 Team' },
-    { code: 'HUL', givenName: 'Nico', familyName: 'Hulkenberg', driverId: 'hulkenberg', constructorId: 'audi', name: 'Audi F1 Team' },
-    { code: 'OCO', givenName: 'Esteban', familyName: 'Ocon', driverId: 'ocon', constructorId: 'haas', name: 'Haas F1 Team' },
-    { code: 'STR', givenName: 'Lance', familyName: 'Stroll', driverId: 'stroll', constructorId: 'aston_martin', name: 'Aston Martin Aramco' }
+    { code: 'HUL', givenName: 'Nico', familyName: 'Hulkenberg', driverId: 'hulkenberg', constructorId: 'audi', name: 'Audi F1 Team' }
   ];
 
   const timingRows: TimingRow[] = drivers.map((d, index) => {
@@ -373,7 +376,10 @@ export default function RaceTrackerPage() {
         </div>
 
         {loadingRounds ? (
-          <div className="loading">Loading calendar rounds…</div>
+          <div className="flex gap-3 py-1">
+            <Skeleton className="h-10 w-64 max-w-full" />
+            <Skeleton className="h-10 w-28" subtle />
+          </div>
         ) : roundsError ? (
           <div className="err">{roundsError}</div>
         ) : (
@@ -394,7 +400,14 @@ export default function RaceTrackerPage() {
         )}
 
         {loadingData && (
-          <div className="loading">Pulling real timing sheets and pit-lane telemetry…</div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mt-4">
+            <div className="lg:col-span-7">
+              <SkeletonStandingsTable rows={10} />
+            </div>
+            <div className="lg:col-span-5">
+              <SkeletonCircuitMap height="h-[360px]" />
+            </div>
+          </div>
         )}
 
         {dataError && (

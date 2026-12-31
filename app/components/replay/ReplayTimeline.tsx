@@ -1,5 +1,6 @@
 import React from 'react';
 import { RaceEvent } from '../../lib/replayDataService';
+import { GlideSegmented, RollingCounter } from '../ui/Motion';
 
 interface ReplayTimelineProps {
   currentLap: number;
@@ -49,8 +50,18 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
       <div className="relative mb-3">
         <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1 font-bold">
           <span>START &bull; LAP 1</span>
-          <span className="text-cyan-400">{formattedCurrent} / {formattedTotal}</span>
+          <span className="text-cyan-400 tabular-nums">
+            LAP <RollingCounter value={currentLap} durationMs={260} /> &bull; {formattedCurrent} / {formattedTotal}
+          </span>
           <span>FINISH &bull; LAP {totalLaps}</span>
+        </div>
+
+        {/* Animated Progress Fill Track */}
+        <div className="w-full h-1 bg-slate-900 rounded-full overflow-hidden mb-1.5">
+          <div
+            className="h-full bg-[#00F0FF] pk-progress-bar"
+            style={{ width: `${Math.min(100, Math.max(0, (currentLap / Math.max(totalLaps, 1)) * 100))}%` }}
+          />
         </div>
 
         {/* Timeline Slider input */}
@@ -96,7 +107,7 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1 sm:gap-1.5">
           <button
             onClick={onReset}
-            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors"
+            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors pk-press-squash cursor-pointer"
             title="Reset to Start (|◀)"
           >
             |◀
@@ -104,14 +115,14 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
           <button
             onClick={onStepPrevLap}
             disabled={currentLap <= 1}
-            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors disabled:opacity-40"
+            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors disabled:opacity-40 pk-press-squash cursor-pointer"
             title="Previous Lap (Shift + Left)"
           >
             ◀ LAP
           </button>
           <button
             onClick={onStepBack10s}
-            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors"
+            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors pk-press-squash cursor-pointer"
             title="Back 10 Sec (Left Arrow)"
           >
             -10s
@@ -120,7 +131,7 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
           {/* Primary Play / Pause Button */}
           <button
             onClick={onTogglePlay}
-            className={`px-3.5 sm:px-5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono font-black rounded-lg uppercase tracking-wider shadow-lg transition-all ${
+            className={`px-3.5 sm:px-5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono font-black rounded-lg uppercase tracking-wider shadow-lg transition-all pk-press-squash cursor-pointer ${
               isPlaying
                 ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                 : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
@@ -131,7 +142,7 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
 
           <button
             onClick={onStepFwd10s}
-            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors"
+            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors pk-press-squash cursor-pointer"
             title="Forward 10 Sec (Right Arrow)"
           >
             +10s
@@ -139,36 +150,26 @@ export const ReplayTimeline: React.FC<ReplayTimelineProps> = ({
           <button
             onClick={onStepNextLap}
             disabled={currentLap >= totalLaps}
-            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors disabled:opacity-40"
+            className="px-2 sm:px-2.5 py-1 sm:py-1.5 bg-[#0D121F] hover:bg-slate-800 border border-slate-700 text-slate-300 rounded font-mono text-[11px] sm:text-xs font-bold transition-colors disabled:opacity-40 pk-press-squash cursor-pointer"
             title="Next Lap (Shift + Right)"
           >
             LAP ▶
           </button>
         </div>
 
-        {/* Speed Toggles */}
-        <div className="flex flex-wrap items-center justify-center gap-1 bg-[#0D121F] p-1 border border-slate-700/80 rounded-lg">
-          <span className="text-[10px] font-mono font-bold text-slate-400 px-1.5 uppercase">PACE:</span>
-          {[
-            { label: '0.5x Slow', speedMs: 8000 },
-            { label: '1x Normal', speedMs: 4000 },
-            { label: '2x Fast', speedMs: 2000 },
-            { label: '4x Turbo', speedMs: 1000 },
-            { label: '8x Scan', speedMs: 500 }
-          ].map(s => (
-            <button
-              key={s.label}
-              onClick={() => onSelectSpeed(s.speedMs)}
-              className={`px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold rounded transition-all ${
-                speed === s.speedMs
-                  ? 'bg-cyan-500 text-slate-950 font-black shadow-[0_0_8px_rgba(6,182,212,0.5)]'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        {/* Speed Toggles (Tap Pill Glide) */}
+        <GlideSegmented
+          ariaLabel="Replay Playback Speed"
+          value={String(speed)}
+          onChange={(next) => onSelectSpeed(Number(next))}
+          options={[
+            { id: '8000', label: '0.5x' },
+            { id: '4000', label: '1x' },
+            { id: '2000', label: '2x' },
+            { id: '1000', label: '4x' },
+            { id: '500', label: '8x' },
+          ]}
+        />
       </div>
     </div>
   );

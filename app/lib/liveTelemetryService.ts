@@ -56,11 +56,11 @@ export interface LiveDriver {
   sector2?: SectorTime;
   sector3?: SectorTime;
   speedTrap?: number;
-  tyre: 'S' | 'M' | 'H' | 'I' | 'W' | string;
-  tyreAge: number;
+  tyre: 'S' | 'M' | 'H' | 'I' | 'W' | 'UNKNOWN' | string | null;
+  tyreAge: number | null;
   status: 'RACING' | 'IN PIT' | 'PIT STOP' | 'OUT' | 'RETIRED' | 'STOPPED';
-  pitStops: number;
-  telemetry: LiveTelemetrySample;
+  pitStops: number | null;
+  telemetry: LiveTelemetrySample | null;
 }
 
 export interface LiveWeatherData {
@@ -137,26 +137,74 @@ export const TYRE_COMPOUND_COLORS: Record<string, { bg: string; text: string; bo
   W: { bg: 'bg-blue-600', text: 'text-white', border: 'border-blue-400', name: 'Wet' },
 };
 
-export function getCompoundMeta(compound: string) {
-  const c = compound?.toUpperCase() || 'M';
+export function getCompoundMeta(compound: string | null | undefined) {
+  if (!compound || compound.toUpperCase() === 'UNKNOWN' || compound === '—') {
+    return { bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-600', name: 'Unavailable' };
+  }
+  const c = compound.toUpperCase();
   return TYRE_COMPOUND_COLORS[c] || { bg: 'bg-slate-700', text: 'text-white', border: 'border-slate-500', name: 'Unknown' };
+}
+
+export const EMPTY_WEATHER: LiveWeatherData = {
+  airTemp: '—',
+  trackTemp: '—',
+  humidity: '—',
+  pressure: '—',
+  windSpeed: '—',
+  windDirection: '—',
+  rainfall: '—',
+};
+
+export function createEmptySession(mode: TelemetryMode): LiveSessionState {
+  return {
+    sessionKey: 0,
+    sessionName: mode === 'HISTORICAL' ? 'Historical Replay Mode' : 'Live Telemetry Standby',
+    circuitId: '',
+    circuitName: 'No active live session',
+    country: '—',
+    sessionType: mode === 'HISTORICAL' ? 'HISTORICAL' : 'STANDBY',
+    totalLaps: 0,
+    currentLap: 0,
+    flagStatus: 'STANDBY',
+    trackCondition: '—',
+    lastUpdateTimestamp: new Date().toLocaleTimeString(),
+    connectionStatus: 'DISCONNECTED',
+    mode,
+    drivers: [],
+    weather: {
+      airTemp: '—',
+      trackTemp: '—',
+      humidity: '—',
+      pressure: '—',
+      windSpeed: '—',
+      windDirection: '—',
+      rainfall: '—',
+    },
+    stints: [],
+    pitStops: [],
+    raceControl: [],
+  };
 }
 
 // --- Main Hook ---
 
-export function useLiveTelemetry(initialMode: TelemetryMode = 'DEMO') {
+export function useLiveTelemetry(initialMode: TelemetryMode = 'LIVE') {
   const [mode, setMode] = useState<TelemetryMode>(initialMode);
-  const [session, setSession] = useState<LiveSessionState>(() => ({
-    ...DEMO_SESSION_INFO,
-    lastUpdateTimestamp: new Date().toLocaleTimeString(),
-    connectionStatus: initialMode === 'DEMO' ? 'DEMO' : 'DISCONNECTED',
-    mode: initialMode,
-    drivers: DEMO_DRIVERS,
-    weather: DEMO_WEATHER,
-    stints: DEMO_STINTS,
-    pitStops: DEMO_PIT_STOPS,
-    raceControl: DEMO_RACE_CONTROL
-  }));
+  const [session, setSession] = useState<LiveSessionState>(() =>
+    initialMode === 'DEMO'
+      ? {
+          ...DEMO_SESSION_INFO,
+          lastUpdateTimestamp: new Date().toLocaleTimeString(),
+          connectionStatus: 'DEMO',
+          mode: 'DEMO',
+          drivers: DEMO_DRIVERS,
+          weather: DEMO_WEATHER,
+          stints: DEMO_STINTS,
+          pitStops: DEMO_PIT_STOPS,
+          raceControl: DEMO_RACE_CONTROL,
+        }
+      : createEmptySession(initialMode)
+  );
 
   const lastPingRef = useRef<number>(Date.now());
   const subscriptionRef = useRef<any>(null);
@@ -186,6 +234,8 @@ export function useLiveTelemetry(initialMode: TelemetryMode = 'DEMO') {
 
     let isMounted = true;
     lastPingRef.current = Date.now();
+    // Strictly clear any previously displayed DEMO dataset when switching to LIVE or HISTORICAL
+    setSession(createEmptySession(mode));
 
     // 1. Setup Supabase Realtime channel if available
     try {
@@ -231,12 +281,12 @@ export function useLiveTelemetry(initialMode: TelemetryMode = 'DEMO') {
                 updated[idx] = {
                   ...updated[idx],
                   telemetry: {
-                    speed: payload.new.speed ?? updated[idx].telemetry.speed,
-                    throttle: payload.new.throttle ?? updated[idx].telemetry.throttle,
-                    brake: payload.new.brake ?? updated[idx].telemetry.brake,
-                    gear: payload.new.gear ?? updated[idx].telemetry.gear,
-                    rpm: payload.new.rpm ?? updated[idx].telemetry.rpm,
-                    drs: payload.new.drs ?? updated[idx].telemetry.drs,
+                    speed: payload.new.speed ?? updated[idx].telemetry?.speed ?? 0,
+                    throttle: payload.new.throttle ?? updated[idx].telemetry?.throttle ?? 0,
+                    brake: payload.new.brake ?? updated[idx].telemetry?.brake ?? 0,
+                    gear: payload.new.gear ?? updated[idx].telemetry?.gear ?? 0,
+                    rpm: payload.new.rpm ?? updated[idx].telemetry?.rpm ?? 0,
+                    drs: payload.new.drs ?? updated[idx].telemetry?.drs ?? 0,
                     date: payload.new.date
                   }
                 };

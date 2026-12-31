@@ -3,9 +3,9 @@
 | Metadata | Details |
 | :--- | :--- |
 | **Document ID** | `PADDOCK-API-006` |
-| **Version** | `1.0.0` (Production Baseline) |
+| **Version** | `1.1.0` (Updated December 2026) |
 | **Protocol** | HTTPS / JSON / Next.js 16 Route Handlers |
-| **Status** | Approved / Active |
+| **Status** | Active |
 
 ---
 
@@ -24,8 +24,8 @@ flowchart LR
         RATELIMIT["rateLimit.ts<br/>(Sliding Window Store)"]
         ROUTER{"Route Resolver"}
         AUTH_ROUTES["/api/auth/*<br/>(Login, Register, Logout)"]
-        F1_ROUTES["/api/f1/*<br/>(Calendar, Results, Laps, Pitstops)"]
-        PROXY_ROUTES["/api/f1/live/*<br/>(SignalR Proxy Ingestion)"]
+        DATA_ROUTES["/api/circuits, /api/news,<br/>/api/weather, /api/predictions/*"]
+        LIVE_ROUTES["/api/live/telemetry<br/>(OpenF1 Live Telemetry)"]
     end
 
     subgraph Upstream["Upstream Services and Data Stores"]
@@ -40,16 +40,16 @@ flowchart LR
 
     ROUTER --> AUTH_ROUTES
     AUTH_ROUTES --> SUPABASE
-    ROUTER --> F1_ROUTES
-    F1_ROUTES --> JOLPICA
-    ROUTER --> PROXY_ROUTES
-    PROXY_ROUTES --> F1_LIVETIMING
+    ROUTER --> DATA_ROUTES
+    DATA_ROUTES --> JOLPICA
+    ROUTER --> LIVE_ROUTES
+    LIVE_ROUTES --> F1_LIVETIMING
 
     classDef edge fill:#0e1e2d,stroke:#00f2fe,stroke-width:2px,color:#fff;
     classDef route fill:#18181b,stroke:#3b82f6,stroke-width:1px,color:#e4e4e7;
     classDef ext fill:#1e1e38,stroke:#a855f7,stroke-width:1px,color:#f3e8ff;
     class RATELIMIT,ROUTER edge;
-    class AUTH_ROUTES,F1_ROUTES,PROXY_ROUTES route;
+    class AUTH_ROUTES,DATA_ROUTES,LIVE_ROUTES route;
     class SUPABASE,JOLPICA,F1_LIVETIMING ext;
 ```
 
@@ -61,22 +61,11 @@ flowchart LR
 ### 2.1 Register New Account
 - **Endpoint**: `POST /api/auth/register`
 - **Access**: Public (Rate-limited: 10 req/min/IP)
-- **Request Body**:
-```json
-{
-  "email": "engineer@ferrari.it",
-  "password": "SecurePassword123!",
-  "fullName": "Carlos Sainz",
-  "preferredTeam": "Scuderia Ferrari / Paddock Telemetry"
-}
-```
 - **Responses**:
-  - `200 OK`: Account created. Confirmation email dispatched.
-    ```json
-    { "success": true, "message": "Verification email sent. Please confirm your account." }
-    ```
-  - `400 Bad Request`: Missing fields or password fails complexity rules.
+  - `200 OK`: Account created via Supabase Auth.
+  - `400 Bad Request`: Malformed JSON, missing fields, or password fails complexity rules.
   - `429 Too Many Requests`: IP rate limit exceeded.
+  - `502 Bad Gateway` / `503 Service Unavailable`: Upstream Supabase registration failure (no fake-success local JWT fallback).
 
 ---
 
@@ -104,6 +93,7 @@ flowchart LR
       }
     }
     ```
+  - `400 Bad Request`: Malformed JSON body or missing credentials.
   - `401 Unauthorized`: Invalid credentials or unconfirmed email.
   - `429 Too Many Requests`: Brute-force lockout triggered.
 
@@ -193,11 +183,11 @@ flowchart LR
     }
     ```
 
-### 3.2 Fetch Calendar Circuits by Year
-- **Endpoint**: `GET /api/circuits/[year]`
-- **Parameters**: `year` (e.g. `2026`)
+### 3.2 Fetch Circuit Telemetry by Year & Circuit
+- **Endpoint**: `GET /api/circuits/[year]/[circuit]`
+- **Parameters**: `year` (e.g. `2026`, `2027`), `circuit` (e.g. `bahrain`, `silverstone`)
 - **Responses**:
-  - `200 OK`: Array of circuits scheduled in the specified FIA championship season.
+  - `200 OK`: Circuit layout, FastF1 GPS coordinates, corner markers, and metadata.
 
 ### 3.3 Race Winner Prediction Engine
 - **Endpoint**: `GET /api/predictions/race/[raceId]`
@@ -273,13 +263,19 @@ flowchart LR
 
 ---
 
-## 4. Telemetry Caching Proxy (`/api/f1/[...path]`)
+## 4. Additional Active API Endpoints
 
-To protect upstream community servers (Jolpica / Ergast) from being rate-limited during high-traffic race weekends:
-- **Endpoint**: `GET /api/f1/[...path]`
-- **Upstream Target**: `https://api.jolpica.com/ergast/f1/...`
-- **Caching Mechanism**: In-memory response cache with a **5-minute (300,000ms) TTL**.
-- **Cache Header**: Returned with `X-Paddock-Cache: HIT` or `X-Paddock-Cache: MISS`.
+The complete set of **13** active route handlers under `app/api/` also includes:
+
+| Endpoint | Method(s) | Purpose & Integrity Behavior |
+| :--- | :--- | :--- |
+| `/api/live/telemetry` | `GET` | Fetches live session telemetry, stint tyres, pit stops, and race-control flag status from OpenF1; returns `null`/unavailable fields rather than fabricated defaults. |
+| `/api/weather` | `GET` | Requires valid numeric `lat` and `lon` query parameters; returns `400 Bad Request` when missing/invalid (no default city fallback) and honest provider errors on outage. |
+| `/api/news` | `GET` | Aggregates RSS/Atom F1 news feeds with feed-first XML media parsing, `twitter:image`/`og:image` fallback, bounded `ogImageCache` (200 entries), and 4-worker batch concurrency (`6000ms` timeout). |
+| `/api/profile` | `GET`, `PATCH` | Authenticated user profile retrieval & update backed by Supabase (requires a verified Supabase user session). |
+| `/api/account` | `DELETE` | Authenticated account deletion using verified user ID / safe paginated lookup. |
+
+*(Legacy reference note: `/api/f1/[...path]` has been superseded by the dedicated handlers listed above.)*
 
 ---
 

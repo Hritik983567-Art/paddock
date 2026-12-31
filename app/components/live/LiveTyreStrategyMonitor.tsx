@@ -52,6 +52,11 @@ export const LiveTyreStrategyMonitor: React.FC<LiveTyreStrategyMonitorProps> = (
 
       {/* 20-Driver Tyre Stint Rows */}
       <div className="space-y-2.5">
+        {drivers.length === 0 && (
+          <div className="p-8 text-center rounded-xl border border-slate-800 bg-[#0D121F] text-xs text-slate-400">
+            No live tyre stint data available. Stints appear during active official track sessions.
+          </div>
+        )}
         {drivers.map(d => {
           const num = parseInt(d.number, 10);
           const driverStints = stintMap.get(num)?.stints || [];
@@ -81,7 +86,7 @@ export const LiveTyreStrategyMonitor: React.FC<LiveTyreStrategyMonitorProps> = (
 
                 <div className="ml-auto md:ml-2">
                   <span className={`px-2 py-0.5 rounded text-[10px] font-black border ${currentMeta.bg} ${currentMeta.text} ${currentMeta.border}`}>
-                    {d.tyre} &bull; {d.tyreAge} L
+                    {d.tyre || '—'} &bull; {d.tyreAge !== null && d.tyreAge !== undefined ? `${d.tyreAge} L` : '—'}
                   </span>
                 </div>
               </div>

@@ -3,6 +3,7 @@
 import React from 'react';
 import { GrandPrixSummary, RoundItem, DriverResultItem } from '../types';
 import { getTeamColor } from '../../utils/api';
+import { Skeleton } from '../../components/ui/Skeleton';
 
 interface GrandPrixSummaryBarProps {
   summary: GrandPrixSummary | null;
@@ -51,7 +52,7 @@ export const GrandPrixSummaryBar: React.FC<GrandPrixSummaryBarProps> = ({
               ROUND
             </span>
             {isLoadingRounds ? (
-              <span className="animate-pulse font-mono text-xs text-cyan-400">Loading...</span>
+              <Skeleton className="h-4 w-36" />
             ) : (
               <select
                 value={selectedRound}

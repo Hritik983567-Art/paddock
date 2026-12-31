@@ -97,7 +97,13 @@ export async function GET(
         k.includes(circuitId)
       );
 
-      const resolvedTrackDef = trackDef || (matchedKey ? TRACKS_REGISTRY[matchedKey] : TRACKS_REGISTRY['monza']);
+      const resolvedTrackDef = trackDef || (matchedKey ? TRACKS_REGISTRY[matchedKey] : undefined);
+      if (!resolvedTrackDef) {
+        return NextResponse.json(
+          { status: 'NOT_FOUND', message: `Circuit '${circuit}' was not found in telemetry files or the circuit registry.` },
+          { status: 404 }
+        );
+      }
       const heritageFilePath = path.join(process.cwd(), 'public', 'data', 'paddock_f1_2026_circuit_corners.json');
       let heritageCorners: any[] = [];
       let circuitName = resolvedTrackDef?.name || circuitId.replace(/_/g, ' ').toUpperCase();
@@ -173,28 +179,10 @@ export async function GET(
     }
 
     if (!circuitData) {
-      // Guaranteed safety layout baseline
-      const fallbackPoints = TRACKS_REGISTRY['monza'].path.map(pt => ({ x: pt[0], y: pt[1] }));
-      circuitData = {
-        circuit: {
-          id: circuitId,
-          name: circuitId.replace(/_/g, ' ').toUpperCase(),
-          country: 'Grand Prix Circuit',
-          location: 'Grand Prix Circuit',
-          year: Number(year)
-        },
-        sourceSession: "Heritage Circuit Registry",
-        telemetryDriver: "HISTORIC",
-        telemetryLap: 1,
-        rotation: 0,
-        layout: {
-          source: "Circuit Registry Centerline",
-          coordinateSystem: "registry_xy",
-          pointCount: fallbackPoints.length,
-          points: fallbackPoints
-        },
-        corners: []
-      };
+      return NextResponse.json(
+        { status: 'NOT_FOUND', message: `Circuit '${circuit}' geometry is unavailable.` },
+        { status: 404 }
+      );
     }
 
     // 3. Dynamically enrich corners with rich heritage details if missing

@@ -57,6 +57,11 @@ export const LiveEventTimeline: React.FC<LiveEventTimelineProps> = ({ events }) 
 
       {/* Chronological Message Stream */}
       <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+        {sortedEvents.length === 0 && (
+          <div className="p-8 text-center rounded-xl border border-slate-800 bg-[#0D121F] text-xs text-slate-400">
+            No FIA race control directives recorded. Messages stream during active official sessions.
+          </div>
+        )}
         {sortedEvents.map(evt => (
           <div
             key={evt.id}

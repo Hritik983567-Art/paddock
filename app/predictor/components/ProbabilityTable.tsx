@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { DriverPredictionEntry, CircuitHeritageSummary } from "../../lib/racePredictorService";
 import { getDriverMediaProfile } from "../../lib/driverMediaService";
 import { getTeamColor } from "../../utils/api";
+import { GlideSegmented, RollingCounter } from "../../components/ui/Motion";
 
 interface ProbabilityTableProps {
   predictions: DriverPredictionEntry[];
@@ -254,49 +255,18 @@ export default function ProbabilityTable({
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="inline-flex p-1 bg-[#090E17] border border-white/10 rounded-xl text-xs font-mono">
-            <button
-              onClick={() => setViewMode("all")}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                viewMode === "all"
-                  ? "bg-[#00F0FF]/15 text-[#00F0FF] border border-[#00F0FF]/40 shadow-sm"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              All Metrics
-            </button>
-            <button
-              onClick={() => setViewMode("quali")}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                viewMode === "quali"
-                  ? "bg-[#00FF9C]/15 text-[#00FF9C] border border-[#00FF9C]/40 shadow-sm"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Quali Scenario
-            </button>
-            <button
-              onClick={() => setViewMode("heritage")}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                viewMode === "heritage"
-                  ? "bg-[#FFB800]/15 text-[#FFB800] border border-[#FFB800]/40 shadow-sm"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Track Heritage
-            </button>
-            {hasHybridProbs && (
-              <button
-                onClick={() => setViewMode("fusion")}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                  viewMode === "fusion"
-                    ? "bg-[#00FF9C]/15 text-[#00FF9C] border border-[#00FF9C]/40 shadow-sm"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Model Fusion
-              </button>
-            )}
+          <div className="overflow-x-auto max-w-full">
+            <GlideSegmented
+              ariaLabel="Probability Table View Mode"
+              value={viewMode}
+              onChange={(next) => setViewMode(next as ViewMode)}
+              options={[
+                { id: "all", label: "All Metrics" },
+                { id: "quali", label: "Quali Scenario" },
+                { id: "heritage", label: "Track Heritage" },
+                ...(hasHybridProbs ? [{ id: "fusion", label: "Model Fusion" }] : []),
+              ]}
+            />
           </div>
 
           <div className="relative w-full sm:w-52">
@@ -427,9 +397,9 @@ export default function ProbabilityTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1F2937]/50">
-            {filteredAndSortedDrivers.map((driver) => {
+            {filteredAndSortedDrivers.map((driver, rowIdx) => {
               const activeSeasonStr =
-                seasonYear && seasonYear >= 2025 ? String(seasonYear) : "2026";
+                seasonYear && seasonYear >= 2025 ? String(seasonYear) : "2027";
               const profile = getDriverMediaProfile(driver.driverId, activeSeasonStr);
               const teamColor =
                 profile.teamColor || getTeamColor(profile.teamId || driver.constructorId);
@@ -442,13 +412,14 @@ export default function ProbabilityTable({
                 <React.Fragment key={driver.driverId}>
                   <tr
                     onClick={() => setExpandedDriverId(isExpanded ? null : driver.driverId)}
-                    className={`cursor-pointer hover:bg-[#141923]/80 transition-colors ${
+                    style={{ "--pk-row-idx": Math.min(rowIdx, 14) } as React.CSSProperties}
+                    className={`pk-row-enter cursor-pointer hover:bg-[#141923]/80 transition-colors ${
                       driver.predictedRank === 1 ? "bg-[#FF1801]/5" : ""
                     } ${isExpanded ? "bg-[#141E2E]/60 border-l-2 border-l-[#00F0FF]" : ""}`}
                   >
                     <td className="py-3 px-3 font-mono font-bold text-gray-300">
                       <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded ${
+                        className={`pk-pos-badge inline-flex items-center justify-center w-6 h-6 rounded ${
                           driver.predictedRank === 1
                             ? "bg-[#FF1801] text-white font-black"
                             : driver.predictedRank <= 3
@@ -613,7 +584,7 @@ export default function ProbabilityTable({
                       <div className="flex items-center gap-3">
                         <div className="flex-1 bg-[#05070A] h-2.5 rounded-full overflow-hidden border border-[#2E3746]/80">
                           <div
-                            className="h-full rounded-full transition-all duration-500 ease-out"
+                            className="h-full rounded-full pk-progress-bar"
                             style={{
                               width: `${Math.max(1, (driver.winProbability / maxProb) * 100)}%`,
                               backgroundColor: teamColor || "#00FFE0",
@@ -621,7 +592,7 @@ export default function ProbabilityTable({
                           />
                         </div>
                         <div className="w-16 text-right font-mono font-bold text-gray-100 text-xs">
-                          {driver.winProbabilityPct.toFixed(2)}%
+                          <RollingCounter value={driver.winProbabilityPct} decimals={2} suffix="%" durationMs={520} />
                         </div>
                       </div>
                     </td>

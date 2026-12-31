@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { useSeason } from '../contexts/SeasonContext';
-import { getJSON, API_BASE, parseLapTime } from '../utils/api';
+import { getJSON, API_BASE, parseLapTime, ALL_F1_SEASONS } from '../utils/api';
+import { Icon } from '../components/ui/Icon';
+import { SkeletonAnalyticsOverview, SkeletonChartPanel } from '../components/ui/Skeleton';
+import { ChartDrawReveal, GlideSegmented, InteractiveCard, ProgressRing, RollingCounter } from '../components/ui/Motion';
 import {
   QuestionId,
   RoundItem,
@@ -27,10 +31,12 @@ import { TurningPointsTimeline } from './components/TurningPointsTimeline';
 import { StrategyDebrief } from './components/StrategyDebrief';
 
 export default function LabPage() {
-  const { selectedSeason } = useSeason();
+  const { selectedSeason, setSelectedSeason, availableSeasons } = useSeason();
 
-  // Active Question Entry Point — Defaults to Feature A: Strategy Replay
-  const [activeQuestion, setActiveQuestion] = useState<QuestionId>('replay');
+  // Active workspace — Defaults to Stitch Analytics Overview
+  const [activeWorkspace, setActiveWorkspace] = useState<'overview' | QuestionId>('overview');
+  const activeQuestion: QuestionId = activeWorkspace === 'overview' ? 'replay' : activeWorkspace;
+  const setActiveQuestion = (q: QuestionId) => setActiveWorkspace(q);
 
   // Shared Season / Round / Driver Selection
   const [rounds, setRounds] = useState<RoundItem[]>([]);
@@ -405,138 +411,661 @@ export default function LabPage() {
   // Current circuit identifier
   const currentCircuitId = grandPrixSummary?.circuitId || 'monza';
 
-  return (
-    <section className="relative z-10 w-full box-border px-3 py-6 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      {/* 1. Question-Driven Navigation Header & Cockpit Tabs */}
-      <LabHeader
-        activeQuestion={activeQuestion}
-        onSelectQuestion={setActiveQuestion}
-      />
+  // Compute REAL empirical KPIs from loaded race dataset (zero fabricated numbers)
+  const overviewStats = useMemo(() => {
+    const cleanA = driverALaps.filter((l) => l.time && l.time > 0 && !l.isPitStop && !l.isOutlier);
+    const avgPaceSec = cleanA.length ? cleanA.reduce((s, l) => s + (l.time || 0), 0) / cleanA.length : null;
+    const fmtLap = (s: number | null) => {
+      if (!s || !Number.isFinite(s)) return '—';
+      const mins = Math.floor(s / 60);
+      const rem = (s - mins * 60).toFixed(3).padStart(6, '0');
+      return `${mins}:${rem}`;
+    };
 
-      {/* 2. Shared Grand Prix Session & Driver Comparator Bar */}
-      <GrandPrixSummaryBar
-        summary={grandPrixSummary}
-        rounds={rounds}
-        selectedRound={selectedRound}
-        onSelectRound={setSelectedRound}
-        isLoadingRounds={loadingRounds}
-        drivers={driversList}
-        driverA={selectedDriverA}
-        onSelectDriverA={setSelectedDriverA}
-        driverB={selectedDriverB}
-        onSelectDriverB={setSelectedDriverB}
-        showDriverSelectors={activeQuestion !== 'circuit_strengths'}
-        pitStopsCount={pitStops.length}
-        hasLapData={driverALaps.length > 0}
-      />
+    let stdDevSec: number | null = null;
+    if (cleanA.length >= 3 && avgPaceSec) {
+      const variance = cleanA.reduce((s, l) => s + Math.pow((l.time || 0) - avgPaceSec, 2), 0) / cleanA.length;
+      stdDevSec = Math.sqrt(variance);
+    }
+
+    const validPits = pitStops.filter((p) => p.durationSec && p.durationSec > 0 && p.durationSec < 60);
+    const avgPitSec = validPits.length
+      ? validPits.reduce((s, p) => s + (p.durationSec || 0), 0) / validPits.length
+      : null;
+
+    // Simple slope estimate (second half vs first half avg pace, fuel-offset noted)
+    let wearEst: string | null = null;
+    let wearEstNum: number | null = null;
+    if (cleanA.length >= 10) {
+      const mid = Math.floor(cleanA.length / 2);
+      const firstHalf = cleanA.slice(0, mid).reduce((s, l) => s + (l.time || 0), 0) / mid;
+      const secondHalf = cleanA.slice(mid).reduce((s, l) => s + (l.time || 0), 0) / (cleanA.length - mid);
+      const perLap = (secondHalf - firstHalf) / mid;
+      wearEstNum = perLap;
+      wearEst = `${perLap >= 0 ? '+' : ''}${perLap.toFixed(3)}s`;
+    }
+
+    // Genuine empirical ratios (null when denominator is 0 — zero fabricated percentages)
+    const uniqueDriversPitted = new Set(pitStops.map((p) => p.driverId)).size;
+    const cleanLapRatioPct = driverALaps.length > 0 ? Math.round((cleanA.length / driverALaps.length) * 100) : null;
+    const pitCoveragePct = driversList.length > 0 ? Math.round((uniqueDriversPitted / driversList.length) * 100) : null;
+
+    // Build real cumulative gap evolution curve (Driver B - Driver A)
+    let cumA = 0;
+    let cumB = 0;
+    const gapPoints: Array<{ lap: number; gap: number }> = [];
+    const len = Math.min(driverALaps.length, driverBLaps.length);
+    for (let i = 0; i < len; i++) {
+      const la = driverALaps[i];
+      const lb = driverBLaps[i];
+      if (la?.time && lb?.time && la.time > 0 && lb.time > 0 && !la.isOutlier && !lb.isOutlier) {
+        cumA += la.time;
+        cumB += lb.time;
+        gapPoints.push({ lap: la.lapNumber, gap: cumB - cumA });
+      }
+    }
+
+    const lapOverlapPct = totalRaceLaps > 0 && gapPoints.length > 0
+      ? Math.min(100, Math.round((gapPoints.length / totalRaceLaps) * 100))
+      : null;
+
+    return {
+      avgPace: fmtLap(avgPaceSec),
+      fastestLap: grandPrixSummary?.fastestLap?.time || (cleanA.length ? fmtLap(Math.min(...cleanA.map((l) => l.time || 999))) : '—'),
+      fastestLapSub: grandPrixSummary?.fastestLap?.code
+        ? `${grandPrixSummary.fastestLap.code}${grandPrixSummary.fastestLap.speed ? ` · ${grandPrixSummary.fastestLap.speed} km/h` : ''}`
+        : 'Recorded benchmark',
+      avgPit: avgPitSec ? `${avgPitSec.toFixed(2)}s` : '—',
+      avgPitNum: avgPitSec,
+      avgPitCount: validPits.length,
+      avgPitSub: validPits.length ? `Stationary · ${validPits.length} stops` : 'No pit stops recorded',
+      wearEst: wearEst || '—',
+      wearEstNum,
+      consistency: stdDevSec ? `±${stdDevSec.toFixed(3)}s` : '—',
+      stdDevNum: stdDevSec,
+      cleanLapRatioPct,
+      pitCoveragePct,
+      lapOverlapPct,
+      gapPoints,
+    };
+  }, [driverALaps, driverBLaps, pitStops, grandPrixSummary, driversList.length, totalRaceLaps]);
+
+  const driverAMeta = driversList.find((d) => d.driverId === selectedDriverA);
+  const driverBMeta = driversList.find((d) => d.driverId === selectedDriverB);
+  const hasDataset = Boolean(grandPrixSummary && (driverALaps.length > 0 || pitStops.length > 0));
+
+  const mainTabs: Array<{ id: 'overview' | QuestionId; label: string }> = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'pit_stop_review', label: 'Field Pit Stop Strategy' },
+    { id: 'replay', label: 'Race Pace & Lap Deltas' },
+    { id: 'tyre_stints', label: 'Tyre Stints & Wear Slopes' },
+    { id: 'circuit_strengths', label: 'Circuit Demands & Track DNA' },
+  ];
+
+  // Build SVG polyline from real gap points
+  const gapSvg = useMemo(() => {
+    const pts = overviewStats.gapPoints;
+    if (pts.length < 2) return null;
+    const minG = Math.min(...pts.map((p) => p.gap), -1);
+    const maxG = Math.max(...pts.map((p) => p.gap), 1);
+    const range = Math.max(maxG - minG, 0.5);
+    const W = 680;
+    const H = 160;
+    const padX = 36;
+    const padY = 20;
+    const mapX = (i: number) => padX + (i / (pts.length - 1)) * (W - padX * 2);
+    const mapY = (g: number) => padY + (1 - (g - minG) / range) * (H - padY * 2);
+    const line = pts.map((p, i) => `${mapX(i).toFixed(1)},${mapY(p.gap).toFixed(1)}`).join(' ');
+    const zeroY = mapY(0);
+    const finalGap = pts[pts.length - 1].gap;
+    return { line, zeroY, finalGap, startLap: pts[0].lap, endLap: pts[pts.length - 1].lap, W, H };
+  }, [overviewStats.gapPoints]);
+
+  return (
+    <section className="flex flex-col gap-6 font-body">
+      {/* A. STITCH PAGE HEADER & DATASET SELECTOR */}
+      <div className="bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-5 flex flex-col gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#2E3746] pb-5">
+          <div className="flex flex-col gap-1">
+            <span className="font-telemetry text-[11px] font-bold text-[#00F0FF] uppercase tracking-[0.12em]">
+              Race Engineering &amp; Telemetry Intelligence
+            </span>
+            <h1 className="font-display text-[28px] sm:text-[36px] font-bold text-white leading-tight uppercase">
+              Analytics
+            </h1>
+            <p className="font-body text-sm text-[#94A3B8]">
+              Understand the race beyond the results.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="an-season" className="font-label text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] block mb-1">
+                Season
+              </label>
+              <select
+                id="an-season"
+                value={selectedSeason}
+                onChange={(e) => setSelectedSeason(e.target.value)}
+                className="h-10 px-3 bg-[#141923] border border-[#2E3746] rounded-[4px] font-telemetry text-xs font-semibold text-white focus:outline-none focus:border-[#00F0FF]"
+              >
+                {availableSeasons.map((y) => (
+                  <option key={y} value={y}>{y} SEASON</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="an-gp" className="font-label text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] block mb-1">
+                Grand Prix
+              </label>
+              <select
+                id="an-gp"
+                value={selectedRound}
+                onChange={(e) => setSelectedRound(e.target.value)}
+                disabled={loadingRounds || rounds.length === 0}
+                className="h-10 px-3 bg-[#141923] border border-[#2E3746] rounded-[4px] font-telemetry text-xs font-semibold text-white focus:outline-none focus:border-[#00F0FF] max-w-[260px]"
+              >
+                {rounds.length === 0 ? (
+                  <option value="">{loadingRounds ? 'Loading calendar…' : 'No rounds'}</option>
+                ) : (
+                  rounds.map((r) => (
+                    <option key={r.round} value={r.round}>
+                      R{r.round} · {r.raceName.toUpperCase()}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] px-3 py-1.5 flex flex-col justify-center h-10">
+              <span className="font-label text-[9px] font-semibold uppercase tracking-wider text-[#94A3B8] leading-none">
+                Active Dataset
+              </span>
+              <span className={`font-telemetry text-[11px] font-bold tabular-nums leading-tight mt-0.5 ${hasDataset ? 'text-[#00FF9C]' : 'text-[#FFB800]'}`}>
+                {loadingSession ? (
+                  'LOADING…'
+                ) : hasDataset ? (
+                  <>RECORDED · RACE · <RollingCounter value={totalRaceLaps} durationMs={480} /> LAPS</>
+                ) : (
+                  'NO RECORDED DATA'
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* WORKSPACE NAVIGATION BAR (Tap Pill Glide) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="overflow-x-auto max-w-full">
+            <GlideSegmented
+              ariaLabel="Analytics Workspaces"
+              value={activeWorkspace === 'time_lost' ? 'replay' : (mainTabs.some((t) => t.id === activeWorkspace) ? (activeWorkspace as 'overview' | QuestionId) : 'overview')}
+              onChange={(next) => setActiveWorkspace(next)}
+              options={mainTabs.map((t) => ({ id: t.id, label: t.label }))}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-label">
+            <GlideSegmented
+              ariaLabel="Secondary Analytics Modules"
+              value={
+                activeWorkspace === 'strategy_duel' || activeWorkspace === 'turning_points' || activeWorkspace === 'debrief'
+                  ? activeWorkspace
+                  : ''
+              }
+              onChange={(next) => {
+                if (next) setActiveWorkspace(next as QuestionId);
+              }}
+              options={[
+                { id: 'strategy_duel', label: 'Strategy Duel' },
+                { id: 'turning_points', label: 'Turning Points' },
+                { id: 'debrief', label: 'Debrief' },
+              ]}
+            />
+            <Link
+              href="/teammates"
+              className="px-2.5 py-1.5 rounded-[4px] border border-[#2E3746] text-[#94A3B8] hover:text-white hover:border-[#00F0FF] transition-colors pk-press-squash"
+            >
+              Teammates →
+            </Link>
+          </div>
+        </div>
+      </div>
 
       {/* Error Banner */}
       {errorMsg && (
-        <div className="mb-6 rounded-xl border border-red-500/80 bg-red-950/40 p-4 text-center font-mono text-xs text-red-300">
-          ⚠️ {errorMsg}
+        <div className="rounded-[6px] border border-[#FF1801]/60 bg-[#FF1801]/10 p-4 text-center font-body text-xs text-red-300">
+          {errorMsg}
         </div>
       )}
 
-      {/* 3. Question Workspaces */}
-      <div className="mt-6">
-        {/* FEATURE A: STRATEGY REPLAY */}
-        {(activeQuestion === 'replay' || activeQuestion === 'time_lost') && (
-          <WhereWasTimeLost
-            driverALaps={driverALaps}
-            driverBLaps={driverBLaps}
-            selectedDriverA={selectedDriverA}
-            selectedDriverB={selectedDriverB}
-            driversList={driversList}
-            totalRaceLaps={totalRaceLaps}
-            isLoading={loadingSession || loadingLaps}
-          />
-        )}
+      {/* VIEW 0: STITCH ANALYTICS OVERVIEW */}
+      {activeWorkspace === 'overview' ? (
+        (loadingRounds || loadingSession) && !hasDataset ? (
+          <SkeletonAnalyticsOverview />
+        ) : (
+        <div className="flex flex-col gap-6">
+          {/* B. FEATURED ANALYTICAL INSIGHT */}
+          <InteractiveCard
+            spotlight
+            style={{ '--pk-stagger-idx': 0 } as React.CSSProperties}
+            className="pk-stagger pk-card-hover bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+          >
+            <div className="relative z-10 lg:col-span-5 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="bg-[#00F0FF] text-[#05070A] font-telemetry text-[10px] font-bold uppercase px-2 py-0.5 rounded-[4px]">
+                  {hasDataset ? 'Featured Insight · Recorded' : 'Awaiting Dataset'}
+                </span>
+                <span className="font-telemetry text-[11px] font-semibold text-[#94A3B8] tabular-nums">
+                  {totalRaceLaps ? `LAPS 1 – ${totalRaceLaps}` : `ROUND ${selectedRound || '—'}`}
+                </span>
+              </div>
 
-        {/* FEATURE B: TYRE LIFE & PACE EXPLORER */}
-        {activeQuestion === 'tyre_stints' && (
-          <TyreStintStory
-            pitStops={pitStops}
-            driversList={driversList}
-            totalRaceLaps={totalRaceLaps}
-            driverALaps={driverALaps}
-            driverBLaps={driverBLaps}
-            selectedDriverA={selectedDriverA}
-            selectedDriverB={selectedDriverB}
-            circuitId={currentCircuitId}
-            isLoading={loadingSession || loadingLaps}
-          />
-        )}
+              <h2 className="font-display text-2xl font-bold text-white leading-tight">
+                {grandPrixSummary?.raceName
+                  ? `${grandPrixSummary.raceName} Strategy & Pace Breakdown`
+                  : 'Select a Completed Grand Prix'}
+              </h2>
 
-        {/* FEATURE C: UNDERCUT & OVERCUT ANALYZER */}
-        {activeQuestion === 'pit_stop_review' && (
-          <PitStopReview
-            pitStops={pitStops}
-            driversList={driversList}
-            totalRaceLaps={totalRaceLaps}
-            driverALaps={driverALaps}
-            driverBLaps={driverBLaps}
-            selectedDriverA={selectedDriverA}
-            selectedDriverB={selectedDriverB}
+              <p className="font-body text-sm text-[#94A3B8] leading-relaxed">
+                {driverAMeta && driverBMeta && gapSvg ? (
+                  <>
+                    Head-to-head cumulative race delta between {driverAMeta.code || driverAMeta.familyName} and {driverBMeta.code || driverBMeta.familyName}:{' '}
+                    <RollingCounter value={Math.abs(gapSvg.finalGap)} decimals={2} suffix="s" className="text-white font-semibold" /> gap across{' '}
+                    <RollingCounter value={overviewStats.gapPoints.length} className="text-white font-semibold" /> clean comparative laps.
+                  </>
+                ) : (
+                  'Analyze official FIA lap progression, stationary pit-stop windows, undercut timing, and fuel-corrected tyre wear curves.'
+                )}
+              </p>
+
+              <div className="pt-1 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setActiveWorkspace('pit_stop_review')}
+                  className="inline-flex items-center gap-2 bg-[#00F0FF] text-[#05070A] font-label text-xs font-semibold px-4 py-2.5 rounded-[6px] hover:opacity-90 cursor-pointer pk-press-squash"
+                >
+                  <span>Inspect in Pit Stop Strategy</span>
+                  <Icon name="arrow_forward" size={16} />
+                </button>
+                {overviewStats.lapOverlapPct !== null && (
+                  <div className="flex items-center gap-2">
+                    <ProgressRing
+                      value={overviewStats.lapOverlapPct}
+                      size={44}
+                      strokeWidth={4}
+                      color="#00F0FF"
+                    />
+                    <span className="font-label text-[10px] uppercase tracking-wider text-[#94A3B8] leading-tight">
+                      Clean Lap<br />Coverage
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="relative z-10 lg:col-span-7 bg-[#05070A] border border-[#2E3746] rounded-[4px] p-4 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-label text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                <span>
+                  Cumulative Gap Evolution ({driverBMeta?.code || 'Driver B'} vs {driverAMeta?.code || 'Driver A'})
+                </span>
+                <span className="font-telemetry text-[#00F0FF] tabular-nums">
+                  {gapSvg ? `L${gapSvg.startLap} – L${gapSvg.endLap}` : 'OFFICIAL LAP FEED'}
+                </span>
+              </div>
+              {gapSvg ? (
+                <ChartDrawReveal revisionKey={`${selectedSeason}_${selectedRound}_${selectedDriverA}_${selectedDriverB}`}>
+                  <svg viewBox={`0 0 ${gapSvg.W} ${gapSvg.H}`} className="w-full h-[160px]" role="img" aria-label="Cumulative lap gap evolution">
+                    <line x1="36" y1="25" x2={gapSvg.W - 36} y2="25" stroke="#2E3746" strokeWidth="1" />
+                    <line x1="36" y1={gapSvg.zeroY} x2={gapSvg.W - 36} y2={gapSvg.zeroY} stroke="#2E3746" strokeWidth="1" strokeDasharray="4 4" />
+                    <line x1="36" y1={gapSvg.H - 25} x2={gapSvg.W - 36} y2={gapSvg.H - 25} stroke="#2E3746" strokeWidth="1" />
+                    <polyline fill="none" stroke="#00F0FF" strokeWidth="2.5" points={gapSvg.line} />
+                    <text x={gapSvg.W - 110} y="20" fill="#00F0FF" fontFamily="Roboto Condensed, sans-serif" fontSize="11" fontWeight="700">
+                      {gapSvg.finalGap >= 0 ? `+${gapSvg.finalGap.toFixed(2)}s` : `${gapSvg.finalGap.toFixed(2)}s`}
+                    </text>
+                  </svg>
+                </ChartDrawReveal>
+              ) : loadingLaps || loadingSession ? (
+                <SkeletonChartPanel height="h-[160px]" showHeader={false} variant="line" />
+              ) : (
+                <div className="h-[160px] flex items-center justify-center text-xs text-[#94A3B8]">
+                  No completed lap telemetry recorded for this selection.
+                </div>
+              )}
+            </div>
+          </InteractiveCard>
+
+          {/* C. 5 KEY PERFORMANCE METRIC TILES */}
+          <section
+            style={{ '--pk-stagger-idx': 1 } as React.CSSProperties}
+            className="pk-stagger grid grid-cols-2 md:grid-cols-5 gap-3"
+          >
+            <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 flex flex-col gap-1">
+              <div className="relative z-10 flex items-center justify-between text-[10px] font-telemetry font-bold">
+                <span className="text-[#94A3B8] uppercase">Avg Race Pace</span>
+                <span className="text-[#00F0FF]">CALC</span>
+              </div>
+              <span className="relative z-10 font-telemetry text-[24px] sm:text-[28px] font-bold text-white tabular-nums leading-tight">
+                {overviewStats.avgPace}
+              </span>
+              <span className="relative z-10 font-body text-[11px] text-[#94A3B8]">Green-flag clean laps</span>
+            </InteractiveCard>
+
+            <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 flex flex-col gap-1">
+              <div className="relative z-10 flex items-center justify-between text-[10px] font-telemetry font-bold">
+                <span className="text-[#94A3B8] uppercase">Fastest Lap</span>
+                <span className="text-[#00FF9C]">REC</span>
+              </div>
+              <span className="relative z-10 font-telemetry text-[24px] sm:text-[28px] font-bold text-[#C840FF] tabular-nums leading-tight">
+                {overviewStats.fastestLap}
+              </span>
+              <span className="relative z-10 font-body text-[11px] text-[#94A3B8] truncate">{overviewStats.fastestLapSub}</span>
+            </InteractiveCard>
+
+            <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 flex flex-col gap-1">
+              <div className="relative z-10 flex items-center justify-between text-[10px] font-telemetry font-bold">
+                <span className="text-[#94A3B8] uppercase">Avg Pit Stop</span>
+                <span className="text-[#00FF9C]">REC</span>
+              </div>
+              <span className="relative z-10 font-telemetry text-[24px] sm:text-[28px] font-bold text-white tabular-nums leading-tight">
+                <RollingCounter value={overviewStats.avgPitNum} decimals={2} suffix="s" />
+              </span>
+              <span className="relative z-10 font-body text-[11px] text-[#94A3B8] truncate">
+                {overviewStats.avgPitCount > 0 ? (
+                  <>Stationary · <RollingCounter value={overviewStats.avgPitCount} /> stops</>
+                ) : (
+                  'No pit stops recorded'
+                )}
+              </span>
+            </InteractiveCard>
+
+            <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 flex flex-col gap-1">
+              <div className="relative z-10 flex items-center justify-between text-[10px] font-telemetry font-bold">
+                <span className="text-[#94A3B8] uppercase">Tyre Degradation</span>
+                <span className="text-[#FFB800]">EST</span>
+              </div>
+              <span className="relative z-10 font-telemetry text-[24px] sm:text-[28px] font-bold text-[#FFB800] tabular-nums leading-tight">
+                <RollingCounter
+                  value={overviewStats.wearEstNum}
+                  decimals={3}
+                  prefix={overviewStats.wearEstNum !== null && overviewStats.wearEstNum >= 0 ? '+' : ''}
+                  suffix="s"
+                />
+              </span>
+              <span className="relative z-10 font-body text-[11px] text-[#94A3B8]">Per lap · Stint delta</span>
+            </InteractiveCard>
+
+            <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-4 flex flex-col gap-1 col-span-2 md:col-span-1">
+              <div className="relative z-10 flex items-center justify-between text-[10px] font-telemetry font-bold">
+                <span className="text-[#94A3B8] uppercase">Consistency (σ)</span>
+                <span className="text-[#00F0FF]">CALC</span>
+              </div>
+              <span className="relative z-10 font-telemetry text-[24px] sm:text-[28px] font-bold text-[#00FF9C] tabular-nums leading-tight">
+                <RollingCounter value={overviewStats.stdDevNum} decimals={3} prefix="±" suffix="s" />
+              </span>
+              <span className="relative z-10 font-body text-[11px] text-[#94A3B8]">Clean lap variance</span>
+            </InteractiveCard>
+          </section>
+
+          {/* D. 2x2 ANALYTICAL WORKSPACES GRID */}
+          <section
+            style={{ '--pk-stagger-idx': 2 } as React.CSSProperties}
+            className="pk-stagger space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-bold text-white">Analytical Workspaces</h2>
+              <span className="font-telemetry text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                4 Specialized Modules
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* 01 Pit Stop Strategy */}
+              <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] hover:border-[#00F0FF] rounded-[6px] p-5 flex flex-col justify-between gap-4 transition-colors">
+                <div className="relative z-10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-telemetry text-[11px] font-bold text-[#FF1801] uppercase">Workspace 01 · Strategy</span>
+                    <div className="flex items-center gap-2">
+                      {overviewStats.pitCoveragePct !== null && (
+                        <ProgressRing value={overviewStats.pitCoveragePct} size={34} strokeWidth={3.5} color="#FF1801" />
+                      )}
+                      <Icon name="timelapse" size={19} className="text-[#FF1801]" />
+                    </div>
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-white uppercase">Field Pit Stop Strategy</h3>
+                  <p className="font-body text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+                    Pit-window analysis, undercut vs overcut comparisons, stationary pit-stop durations, and full stint timelines across the grid.
+                  </p>
+                  <div className="bg-[#05070A] border border-[#2E3746] rounded-[4px] p-2.5 space-y-1.5">
+                    <div className="flex items-center gap-2 text-[10px] font-telemetry">
+                      <span className="w-8 text-[#94A3B8]">{driverAMeta?.code || 'A'}</span>
+                      <div className="flex-1 flex gap-1 h-2.5">
+                        <div className="w-[48%] bg-[#00FF9C]" />
+                        <div className="w-[52%] bg-[#FFD600]" />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] font-telemetry">
+                      <span className="w-8 text-[#94A3B8]">{driverBMeta?.code || 'B'}</span>
+                      <div className="flex-1 flex gap-1 h-2.5">
+                        <div className="w-[56%] bg-[#00FF9C]" />
+                        <div className="w-[44%] bg-[#FFD600]" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveWorkspace('pit_stop_review')}
+                  className="relative z-10 w-full h-10 px-4 rounded-[4px] bg-[#141923] border border-[#2E3746] hover:border-[#00F0FF] text-white font-label text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer pk-press-squash"
+                >
+                  <span>Open Pit Stop Strategy</span>
+                  <Icon name="arrow_forward" size={16} />
+                </button>
+              </InteractiveCard>
+
+              {/* 02 Race Pace & Lap Deltas */}
+              <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] hover:border-[#00F0FF] rounded-[6px] p-5 flex flex-col justify-between gap-4 transition-colors">
+                <div className="relative z-10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-telemetry text-[11px] font-bold text-[#00F0FF] uppercase">Workspace 02 · Pace</span>
+                    <div className="flex items-center gap-2">
+                      {overviewStats.cleanLapRatioPct !== null && (
+                        <ProgressRing value={overviewStats.cleanLapRatioPct} size={34} strokeWidth={3.5} color="#00F0FF" />
+                      )}
+                      <Icon name="show_chart" size={19} className="text-[#00F0FF]" />
+                    </div>
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-white uppercase">Race Pace and Lap Deltas</h3>
+                  <p className="font-body text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+                    Multi-driver pace comparison, lap-time consistency, lap-by-lap time deltas, and sector-by-sector evolution.
+                  </p>
+                  <div className="bg-[#05070A] border border-[#2E3746] rounded-[4px] px-3 py-2 flex items-center justify-between font-telemetry text-[11px]">
+                    <span className="text-[#94A3B8]">CLEAN LAPS COMPARED</span>
+                    <span className="text-[#00F0FF] font-bold tabular-nums">
+                      <RollingCounter value={overviewStats.gapPoints.length || driverALaps.length} /> LAPS
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveWorkspace('replay')}
+                  className="relative z-10 w-full h-10 px-4 rounded-[4px] bg-[#141923] border border-[#2E3746] hover:border-[#00F0FF] text-white font-label text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer pk-press-squash"
+                >
+                  <span>Open Race Pace &amp; Lap Deltas</span>
+                  <Icon name="arrow_forward" size={16} />
+                </button>
+              </InteractiveCard>
+
+              {/* 03 Tyre Stints & Wear Slopes */}
+              <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] hover:border-[#00F0FF] rounded-[6px] p-5 flex flex-col justify-between gap-4 transition-colors">
+                <div className="relative z-10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-telemetry text-[11px] font-bold text-[#FFB800] uppercase">Workspace 03 · Tyres</span>
+                    <Icon name="tire_repair" size={19} className="text-[#FFB800]" />
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-white uppercase">Tyre Stints and Wear Slopes</h3>
+                  <p className="font-body text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+                    Compound performance breakdown, stint duration, recorded lap progression, and fuel-corrected thermal cliff slopes.
+                  </p>
+                  <div className="bg-[#05070A] border border-[#2E3746] rounded-[4px] px-3 py-2 flex items-center justify-between font-telemetry text-[10px] font-bold">
+                    <span className="text-[#FF1801]">SOFT (C3–C5)</span>
+                    <span className="text-[#FFD600]">MEDIUM (C2–C4)</span>
+                    <span className="text-white">HARD (C1–C3)</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveWorkspace('tyre_stints')}
+                  className="relative z-10 w-full h-10 px-4 rounded-[4px] bg-[#141923] border border-[#2E3746] hover:border-[#00F0FF] text-white font-label text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer pk-press-squash"
+                >
+                  <span>Open Tyre Stints &amp; Wear Slopes</span>
+                  <Icon name="arrow_forward" size={16} />
+                </button>
+              </InteractiveCard>
+
+              {/* 04 Circuit Demands & Track DNA */}
+              <InteractiveCard spotlight className="pk-card-hover bg-[#0C1017] border border-[#2E3746] hover:border-[#00F0FF] rounded-[6px] p-5 flex flex-col justify-between gap-4 transition-colors">
+                <div className="relative z-10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-telemetry text-[11px] font-bold text-[#C840FF] uppercase">Workspace 04 · Track DNA</span>
+                    <Icon name="route" size={19} className="text-[#C840FF]" />
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-white uppercase">Circuit Demands and Track DNA</h3>
+                  <p className="font-body text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+                    Interactive corner-by-corner circuit map, speed profile, braking zones, and high-speed vs low-speed sector decomposition.
+                  </p>
+                  <div className="bg-[#05070A] border border-[#2E3746] rounded-[4px] px-3 py-2 flex items-center justify-between font-telemetry text-[10px] font-bold">
+                    <span className="text-white truncate">{grandPrixSummary?.circuitName || currentCircuitId.toUpperCase()}</span>
+                    <span className="text-[#00F0FF] shrink-0">S1 · S2 · S3 DNA</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveWorkspace('circuit_strengths')}
+                  className="relative z-10 w-full h-10 px-4 rounded-[4px] bg-[#141923] border border-[#2E3746] hover:border-[#00F0FF] text-white font-label text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer pk-press-squash"
+                >
+                  <span>Open Circuit Demands &amp; Track DNA</span>
+                  <Icon name="arrow_forward" size={16} />
+                </button>
+              </InteractiveCard>
+            </div>
+          </section>
+        </div>
+        )
+      ) : (
+        /* SPECIALIZED WORKSPACE VIEWS (Existing real interactive charts & simulators!) */
+        <div className="flex flex-col gap-5">
+          <GrandPrixSummaryBar
+            summary={grandPrixSummary}
+            rounds={rounds}
+            selectedRound={selectedRound}
+            onSelectRound={setSelectedRound}
+            isLoadingRounds={loadingRounds}
+            drivers={driversList}
+            driverA={selectedDriverA}
             onSelectDriverA={setSelectedDriverA}
+            driverB={selectedDriverB}
             onSelectDriverB={setSelectedDriverB}
-            isLoading={loadingSession || loadingLaps}
-            benchmarkBaseLapTime={benchmarkBaseLapTime}
+            showDriverSelectors={activeQuestion !== 'circuit_strengths'}
+            pitStopsCount={pitStops.length}
+            hasLapData={driverALaps.length > 0}
           />
-        )}
 
-        {/* FEATURE D: WHAT-IF STRATEGY SIMULATOR */}
-        {activeQuestion === 'strategy_duel' && (
-          <TacticalStrategyDuel
-            driversList={driversList}
-            selectedDriverA={selectedDriverA}
-            selectedDriverB={selectedDriverB}
-            onSelectDriverA={setSelectedDriverA}
-            onSelectDriverB={setSelectedDriverB}
-            driverALapTimes={driverALaps.map((l) => l.time || 0)}
-            driverBLapTimes={driverBLaps.map((l) => l.time || 0)}
-            totalRaceLaps={totalRaceLaps}
-            benchmarkBaseLapTime={benchmarkBaseLapTime}
-            observedDegradation={0.08}
-          />
-        )}
+          <ChartDrawReveal revisionKey={`${activeWorkspace}_${selectedSeason}_${selectedRound}_${selectedDriverA}_${selectedDriverB}_${currentCircuitId}`}>
+          {(activeQuestion === 'replay' || activeQuestion === 'time_lost') && (
+            <WhereWasTimeLost
+              driverALaps={driverALaps}
+              driverBLaps={driverBLaps}
+              selectedDriverA={selectedDriverA}
+              selectedDriverB={selectedDriverB}
+              driversList={driversList}
+              totalRaceLaps={totalRaceLaps}
+              isLoading={loadingSession || loadingLaps}
+            />
+          )}
 
-        {/* FEATURE E: RACE TURNING POINTS */}
-        {activeQuestion === 'turning_points' && (
-          <TurningPointsTimeline
-            grandPrixSummary={grandPrixSummary}
-            pitStops={pitStops}
-            driversList={driversList}
-            driverALaps={driverALaps}
-            driverBLaps={driverBLaps}
-            selectedDriverA={selectedDriverA}
-            selectedDriverB={selectedDriverB}
-            totalRaceLaps={totalRaceLaps}
-            onSelectLap={(_lap) => setActiveQuestion('replay')}
-          />
-        )}
+          {activeQuestion === 'tyre_stints' && (
+            <TyreStintStory
+              pitStops={pitStops}
+              driversList={driversList}
+              totalRaceLaps={totalRaceLaps}
+              driverALaps={driverALaps}
+              driverBLaps={driverBLaps}
+              selectedDriverA={selectedDriverA}
+              selectedDriverB={selectedDriverB}
+              circuitId={currentCircuitId}
+              isLoading={loadingSession || loadingLaps}
+            />
+          )}
 
-        {/* FEATURE F: STRATEGY DEBRIEF */}
-        {activeQuestion === 'debrief' && (
-          <StrategyDebrief
-            grandPrixSummary={grandPrixSummary}
-            driversList={driversList}
-            selectedDriverA={selectedDriverA}
-            selectedDriverB={selectedDriverB}
-            pitStops={pitStops}
-            driverALaps={driverALaps}
-            driverBLaps={driverBLaps}
-            totalRaceLaps={totalRaceLaps}
-          />
-        )}
+          {activeQuestion === 'pit_stop_review' && (
+            <PitStopReview
+              pitStops={pitStops}
+              driversList={driversList}
+              totalRaceLaps={totalRaceLaps}
+              driverALaps={driverALaps}
+              driverBLaps={driverBLaps}
+              selectedDriverA={selectedDriverA}
+              selectedDriverB={selectedDriverB}
+              onSelectDriverA={setSelectedDriverA}
+              onSelectDriverB={setSelectedDriverB}
+              isLoading={loadingSession || loadingLaps}
+              benchmarkBaseLapTime={benchmarkBaseLapTime}
+            />
+          )}
 
-        {/* SUPPORTING: CIRCUIT DEMANDS & DNA */}
-        {activeQuestion === 'circuit_strengths' && (
-          <CircuitStrengths
-            circuitId={currentCircuitId}
-            raceName={grandPrixSummary?.raceName}
-          />
-        )}
-      </div>
+          {activeQuestion === 'strategy_duel' && (
+            <TacticalStrategyDuel
+              driversList={driversList}
+              selectedDriverA={selectedDriverA}
+              selectedDriverB={selectedDriverB}
+              onSelectDriverA={setSelectedDriverA}
+              onSelectDriverB={setSelectedDriverB}
+              driverALapTimes={driverALaps.map((l) => l.time || 0)}
+              driverBLapTimes={driverBLaps.map((l) => l.time || 0)}
+              totalRaceLaps={totalRaceLaps}
+              benchmarkBaseLapTime={benchmarkBaseLapTime}
+              observedDegradation={0.08}
+            />
+          )}
+
+          {activeQuestion === 'turning_points' && (
+            <TurningPointsTimeline
+              grandPrixSummary={grandPrixSummary}
+              pitStops={pitStops}
+              driversList={driversList}
+              driverALaps={driverALaps}
+              driverBLaps={driverBLaps}
+              selectedDriverA={selectedDriverA}
+              selectedDriverB={selectedDriverB}
+              totalRaceLaps={totalRaceLaps}
+              onSelectLap={(_lap) => setActiveQuestion('replay')}
+            />
+          )}
+
+          {activeQuestion === 'debrief' && (
+            <StrategyDebrief
+              grandPrixSummary={grandPrixSummary}
+              driversList={driversList}
+              selectedDriverA={selectedDriverA}
+              selectedDriverB={selectedDriverB}
+              pitStops={pitStops}
+              driverALaps={driverALaps}
+              driverBLaps={driverBLaps}
+              totalRaceLaps={totalRaceLaps}
+            />
+          )}
+
+          {activeQuestion === 'circuit_strengths' && (
+            <CircuitStrengths
+              circuitId={currentCircuitId}
+              raceName={grandPrixSummary?.raceName}
+            />
+          )}
+          </ChartDrawReveal>
+        </div>
+      )}
     </section>
   );
 }

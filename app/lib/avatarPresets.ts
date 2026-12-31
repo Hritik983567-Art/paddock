@@ -23,7 +23,7 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
   {
     id: 'verstappen_rb',
     name: 'Max Verstappen',
-    badgeText: 'MV1',
+    badgeText: 'MV3',
     photoUrl: 'https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/M/MAXVER01_Max_Verstappen/maxver01.png',
     bgGradient: 'bg-gradient-to-br from-blue-700 to-indigo-900',
     borderColor: 'border-blue-400',

@@ -2,9 +2,14 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSeason } from '../contexts/SeasonContext';
-import { getJSON, API_BASE } from '../utils/api';
+import { getJSON, API_BASE, fetchCircuitWeather, WeatherData } from '../utils/api';
 import { RacePredictionResponse } from '../lib/racePredictorService';
 import { getOfficialRaceResults } from '../lib/raceResultsService';
+import { getDriverMediaProfile } from '../lib/driverMediaService';
+import { OFFICIAL_2027_TEAMS } from '../lib/teammateDataService';
+import { Icon } from '../components/ui/Icon';
+import { GlideSegmented, InteractiveCard, ProgressButton, ProgressButtonStatus, ProgressRing, RollingCounter, SquashToggle } from '../components/ui/Motion';
+import { useToast } from '../components/ui/Toast';
 
 import PredictorHeader, { CalendarRaceInfo } from './components/PredictorHeader';
 import PredictedWinnerBanner from './components/PredictedWinnerBanner';
@@ -29,6 +34,8 @@ interface CalendarRace {
     Location: {
       locality: string;
       country: string;
+      lat?: string;
+      long?: string;
     };
   };
 }
@@ -281,7 +288,7 @@ function getNextUpcomingRaceRound(races: CalendarRace[]): string {
   if (upcoming) {
     return upcoming.round;
   }
-  return '20';
+  return races[0]?.round || '1';
 }
 
 const DEFAULT_UPCOMING_INFO: CalendarRaceInfo = {
@@ -321,9 +328,9 @@ export default function RacePredictorPage() {
 
     async function loadCalendar() {
       try {
-        if (activeSeason === '2026') {
+        if (activeSeason === '2027' || activeSeason === '2026') {
           try {
-            const localRes = await fetch('/data/circuits/2026/calendar.json');
+            const localRes = await fetch(`/data/circuits/${activeSeason}/calendar.json`);
             if (localRes.ok) {
               const localData = await localRes.json();
               const races: CalendarRace[] = (localData.races || []).map((r: any) => ({
@@ -529,19 +536,161 @@ export default function RacePredictorPage() {
   const isCurrentRaceDateCompleted = activeSeason !== '2026' && isRaceDateCompleted(currentRace.date);
   const isCompletedRace = isViewingHistory || isCurrentRaceDateCompleted || (predictionData?.status === 'success' && Object.keys(actualResults).length > 0 && actualWinnerCode !== undefined);
 
+  const [predictorTab, setPredictorTab] = useState<'paddock' | 'mine' | 'accuracy'>('paddock');
+  const [myPick, setMyPick] = useState<{ p1: string; p2: string; p3: string }>({ p1: '', p2: '', p3: '' });
+  const [myPickSaved, setMyPickSaved] = useState(false);
+  const [trackWeather, setTrackWeather] = useState<WeatherData | null>(null);
+
+  useEffect(() => {
+    const lat = currentRaw?.Circuit?.Location?.lat;
+    const lon = currentRaw?.Circuit?.Location?.long;
+    if (!lat || !lon) {
+      setTrackWeather(null);
+      return;
+    }
+    let active = true;
+    fetchCircuitWeather(lat, lon)
+      .then((w) => { if (active) setTrackWeather(w); })
+      .catch(() => { if (active) setTrackWeather(null); });
+    return () => { active = false; };
+  }, [currentRaw]);
+
+  const pickKey = `paddock_user_pick_${activeSeason}_${selectedRound}`;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(pickKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setMyPick({ p1: parsed?.p1 || '', p2: parsed?.p2 || '', p3: parsed?.p3 || '' });
+      } else {
+        setMyPick({ p1: '', p2: '', p3: '' });
+      }
+    } catch {
+      setMyPick({ p1: '', p2: '', p3: '' });
+    }
+    setMyPickSaved(false);
+    setMyPickStatus('idle');
+  }, [pickKey]);
+
+  const [myPickStatus, setMyPickStatus] = useState<ProgressButtonStatus>('idle');
+  const [savedPickList, setSavedPickList] = useState<Array<{ key: string; season: string; round: string; p1: string; p2: string; p3: string; savedAt: string }>>([]);
+  const { showToast } = useToast();
+
+  const refreshSavedPickList = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const entries: Array<{ key: string; season: string; round: string; p1: string; p2: string; p3: string; savedAt: string }> = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('paddock_user_pick_')) continue;
+      const match = k.match(/^paddock_user_pick_(\d+)_(\d+)$/);
+      if (!match) continue;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(k) || '{}');
+        if (parsed?.p1 && parsed?.p2 && parsed?.p3) {
+          entries.push({
+            key: k,
+            season: match[1],
+            round: match[2],
+            p1: parsed.p1,
+            p2: parsed.p2,
+            p3: parsed.p3,
+            savedAt: parsed.savedAt || '',
+          });
+        }
+      } catch {
+        // skip corrupted item
+      }
+    }
+    entries.sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
+    setSavedPickList(entries);
+  }, []);
+
+  useEffect(() => {
+    refreshSavedPickList();
+  }, [refreshSavedPickList, activeSeason, selectedRound]);
+
+  const handleDeleteSavedPick = (key: string) => {
+    if (typeof window === 'undefined') return;
+    localStorage.removeItem(key);
+    refreshSavedPickList();
+    if (key === pickKey) {
+      setMyPick({ p1: '', p2: '', p3: '' });
+      setMyPickSaved(false);
+    }
+    showToast({ tone: 'info', title: 'Pick Removed', message: 'Deleted from local Paddock workspace.' });
+  };
+
+  const pickDriverOptions = (predictionData?.predictions && predictionData.predictions.length > 0)
+    ? predictionData.predictions.map((d) => ({
+        code: d.driverCode,
+        label: `${d.driverCode} · ${getDriverMediaProfile(d.driverId, String(activeSeason)).name} (${d.constructorName})`,
+      }))
+    : OFFICIAL_2027_TEAMS.flatMap((team) =>
+        team.drivers.map((d) => ({
+          code: d.code,
+          label: `${d.code} · #${d.permanentNumber} ${d.name} (${team.constructorName})`,
+        }))
+      );
+
+  const handleSaveMyPick = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!myPick.p1 || !myPick.p2 || !myPick.p3) {
+      setMyPickStatus('error');
+      showToast({ tone: 'warning', title: 'Incomplete Podium', message: 'Select P1, P2, and P3 before saving.' });
+      setTimeout(() => setMyPickStatus('idle'), 2000);
+      return;
+    }
+    if (new Set([myPick.p1, myPick.p2, myPick.p3]).size < 3) {
+      setMyPickStatus('error');
+      showToast({ tone: 'warning', title: 'Duplicate Driver', message: 'Choose three different drivers for P1, P2, and P3.' });
+      setTimeout(() => setMyPickStatus('idle'), 2200);
+      return;
+    }
+    setMyPickStatus('loading');
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(pickKey, JSON.stringify({ ...myPick, savedAt: new Date().toISOString() }));
+      }
+      refreshSavedPickList();
+      setMyPickSaved(true);
+      setMyPickStatus('success');
+      showToast({
+        tone: 'success',
+        title: `Saved for ${activeSeason} Round ${currentRace.round}`,
+        message: `P1 ${myPick.p1} · P2 ${myPick.p2} · P3 ${myPick.p3} (stored locally)`,
+      });
+      setTimeout(() => {
+        setMyPickStatus('idle');
+      }, 2400);
+    } catch {
+      setMyPickStatus('error');
+      showToast({ tone: 'error', title: 'Save Failed', message: 'Unable to save pick to local storage.' });
+      setTimeout(() => setMyPickStatus('idle'), 2400);
+    }
+  };
+
+  const podiumTop3 = (predictionData?.predictions || []).slice(0, 3);
+  const hasSavedPick = Boolean(myPick.p1 && myPick.p2 && myPick.p3);
+
   return (
-    <div className="relative z-10 min-h-screen text-gray-100 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6">
+    <div className="relative z-10 max-w-[1440px] mx-auto flex flex-col gap-5 text-white font-body">
       {/* 1. Grand Prix Spotlight Header */}
       <PredictorHeader
         currentRace={currentRace}
         nextRace={nextRace}
         predictionData={predictionData}
         isLoading={isLoading}
-        onRefresh={() => {
-          if (isViewingHistory) {
-            fetchPrediction(historySeason, historyRound, true);
+        onRefresh={async () => {
+          const targetSeason = isViewingHistory ? historySeason : activeSeason;
+          const targetRound = isViewingHistory ? historyRound : selectedRound;
+          const result = await fetchPrediction(targetSeason, targetRound, true);
+          if (result && result.status !== 'unavailable') {
+            showToast({ tone: 'success', title: 'Prediction Refreshed', message: `${targetSeason} R${targetRound} forecast updated.` });
+          } else if (result?.status === 'unavailable') {
+            showToast({ tone: 'info', title: 'Pre-Qualifying', message: 'Official forecast unlocks after qualifying.' });
           } else {
-            fetchPrediction(activeSeason, selectedRound, true);
+            showToast({ tone: 'error', title: 'Refresh Failed', message: 'Prediction service could not be reached.' });
           }
         }}
         isQualifyingCompleted={predictionData?.qualifyingStatus?.isCompleted}
@@ -562,11 +711,180 @@ export default function RacePredictorPage() {
         }}
       />
 
+      {/* STITCH 3-TAB SEGMENTED NAVIGATION (Tap Pill Glide) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <GlideSegmented
+          ariaLabel="Predictor Sections"
+          value={predictorTab}
+          onChange={(next) => setPredictorTab(next as 'paddock' | 'mine' | 'accuracy')}
+          options={[
+            { id: 'paddock', label: 'PADDOCK PREDICTION' },
+            { id: 'mine', label: 'MY PREDICTION' },
+            { id: 'accuracy', label: 'RESULTS & ACCURACY' },
+          ]}
+        />
+
+        <div className="flex items-center gap-2 font-telemetry text-[11px] font-bold">
+          <span className="px-2.5 py-1 rounded-[4px] bg-[#0C1017] border border-[#2E3746] text-[#94A3B8]">
+            YOUR ENTRY: <span className={hasSavedPick ? 'text-[#00FF9C]' : 'text-[#FFB800]'}>{hasSavedPick ? 'SUBMITTED' : 'DRAFT'}</span>
+          </span>
+          <span className="px-2.5 py-1 rounded-[4px] bg-[#0C1017] border border-[#2E3746] text-[#00F0FF]">
+            {predictionData?.predictions?.length || 22} DRIVERS
+          </span>
+        </div>
+      </div>
+
+      {/* TAB: MY PREDICTION (Personal Podium Pick saved cleanly in localStorage) */}
+      {predictorTab === 'mine' && (
+        <div className="flex flex-col gap-5">
+        <form onSubmit={handleSaveMyPick} className="bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E3746] pb-3">
+            <div>
+              <h2 className="font-display text-xl font-bold text-white uppercase">My Podium Prediction — {currentRace.raceName}</h2>
+              <p className="font-body text-xs text-[#94A3B8]">Pick your top three finishers for {activeSeason} Round {currentRace.round}. Stored locally in this browser (not yet cloud-synced).</p>
+            </div>
+            {(myPickSaved || hasSavedPick) && (
+              <span className="font-telemetry text-xs font-bold text-[#00FF9C] inline-flex items-center gap-1">
+                <Icon name="check_circle" size={16} /> SAVED LOCALLY
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {(['p1', 'p2', 'p3'] as const).map((slot, i) => (
+              <InteractiveCard
+                key={slot}
+                tilt
+                spotlight
+                maxTiltDeg={3}
+                style={{ '--pk-stagger-idx': i } as React.CSSProperties}
+                className="pk-stagger bg-[#141923] border border-[#2E3746] rounded-[6px] p-4 space-y-2"
+              >
+                <label htmlFor={`pick-${slot}`} className={`relative z-10 block font-telemetry text-xs font-bold uppercase ${i === 0 ? 'text-[#00F0FF]' : 'text-[#94A3B8]'}`}>
+                  P{i + 1} · {i === 0 ? 'Race Winner' : i === 1 ? 'Second Place' : 'Third Place'}
+                </label>
+                <select
+                  id={`pick-${slot}`}
+                  value={myPick[slot]}
+                  onChange={(e) => {
+                    setMyPickSaved(false);
+                    setMyPick((prev) => ({ ...prev, [slot]: e.target.value }));
+                  }}
+                  className="relative z-10 w-full h-10 px-3 bg-[#05070A] border border-[#2E3746] rounded-[4px] text-xs font-telemetry font-bold text-white focus:outline-none focus:border-[#00F0FF]"
+                >
+                  <option value="">Select driver…</option>
+                  {pickDriverOptions.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </InteractiveCard>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <SquashToggle
+              checked={showResultsComparison}
+              onChange={(next) => setShowResultsComparison(next)}
+              label="Compare Against Actual Results"
+              description="Toggle overlay comparison when official classifications are available."
+            />
+            <ProgressButton
+              type="submit"
+              status={myPickStatus}
+              idleLabel="Save My Prediction"
+              loadingLabel="Saving…"
+              successLabel="Saved"
+              errorLabel="Check Selection"
+              icon="save"
+              className="px-5 py-2.5 rounded-[6px] bg-[#00F0FF] text-[#05070A] font-label text-xs font-bold uppercase tracking-wider hover:opacity-90"
+            />
+          </div>
+        </form>
+
+        {/* Saved Local Picks List */}
+        <div className="bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E3746] pb-2.5">
+            <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
+              Saved Podium Picks ({savedPickList.length})
+            </h3>
+            <span className="font-telemetry text-[10px] text-[#94A3B8] uppercase">
+              Local browser storage
+            </span>
+          </div>
+          {savedPickList.length === 0 ? (
+            <p className="text-xs text-[#94A3B8]">
+              No picks saved yet. Select P1, P2, and P3 above and click <strong className="text-white">Save My Prediction</strong>.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {savedPickList.map((entry) => (
+                <div
+                  key={entry.key}
+                  className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-[4px] bg-[#141923] border border-[#2E3746]"
+                >
+                  <div className="flex flex-wrap items-center gap-3 font-telemetry text-xs">
+                    <span className="px-2 py-0.5 rounded bg-[#05070A] border border-[#00F0FF]/40 text-[#00F0FF] font-bold">
+                      {entry.season} R{entry.round}
+                    </span>
+                    <span className="text-white font-bold">
+                      P1 <span className="text-[#00FF9C]">{entry.p1}</span>
+                      {' · '}P2 <span className="text-white">{entry.p2}</span>
+                      {' · '}P3 <span className="text-[#FFB800]">{entry.p3}</span>
+                    </span>
+                    {entry.savedAt && (
+                      <span className="text-[10px] text-[#94A3B8]">
+                        {new Date(entry.savedAt).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSavedPick(entry.key)}
+                    className="px-2.5 py-1 rounded text-[11px] font-telemetry font-bold text-red-300 border border-red-500/40 hover:bg-red-950/50 cursor-pointer transition-colors"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        </div>
+      )}
+
+      {/* TAB: RESULTS & ACCURACY */}
+      {predictorTab === 'accuracy' && (
+        <div className="flex flex-col gap-5">
+          {isCompletedRace && Object.keys(actualResults).length > 0 && (
+            <PredictionHistoryComparison
+              predictions={predictionData?.predictions || []}
+              actualResults={actualResults}
+              actualWinnerCode={actualWinnerCode}
+              isCompletedRace={true}
+              showComparison={showResultsComparison}
+              onToggleCompare={() => setShowResultsComparison(prev => !prev)}
+            />
+          )}
+          <PredictionHistoryLedger
+            onSelectRound={(r, s) => {
+              handleSelectHistoricalRound(r, s);
+              setPredictorTab('paddock');
+            }}
+            selectedRound={historyRound}
+            selectedSeason={isViewingHistory ? historySeason : activeSeason}
+            onReturnToActive={handleReturnToUpcoming}
+            isViewingHistory={isViewingHistory}
+          />
+        </div>
+      )}
+
       {/* 2. Loading State */}
-      {isLoading && <PredictorLoadingSkeleton />}
+      {predictorTab === 'paddock' && isLoading && <PredictorLoadingSkeleton />}
 
       {/* 3. Error State */}
-      {!isLoading && errorMsg && (
+      {predictorTab === 'paddock' && !isLoading && errorMsg && (
         <PredictorErrorState 
           message={errorMsg} 
           onRetry={() => {
@@ -580,7 +898,7 @@ export default function RacePredictorPage() {
       )}
 
       {/* 4. Strict Pre-Qualifying State (Upcoming Race Focus) */}
-      {!isLoading && !errorMsg && !isViewingHistory && !isCompletedRace && predictionData?.status === 'unavailable' && (
+      {predictorTab === 'paddock' && !isLoading && !errorMsg && !isViewingHistory && !isCompletedRace && predictionData?.status === 'unavailable' && (
         <>
           <QualifyingNotCompletedState
             raceName={currentRace.raceName}
@@ -604,8 +922,132 @@ export default function RacePredictorPage() {
       )}
 
       {/* 5. Post-Qualifying Predictions Unlocked OR Completed Grand Prix OR Provisional Simulation */}
-      {!isLoading && !errorMsg && (isCompletedRace || predictionData?.status === 'success' || predictionData?.status === 'provisional') && (
+      {predictorTab === 'paddock' && !isLoading && !errorMsg && (isCompletedRace || predictionData?.status === 'success' || predictionData?.status === 'provisional') && (
         <>
+          {/* STITCH PODIUM FORECAST (7 cols) + TRACK & CIRCUIT CONDITIONS (5 cols) */}
+          {podiumTop3.length === 3 && (
+            <section
+              style={{ '--pk-stagger-idx': 0 } as React.CSSProperties}
+              className="pk-stagger grid grid-cols-1 lg:grid-cols-12 gap-4"
+            >
+              <div className="lg:col-span-7 bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-5 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E3746] pb-3">
+                  <h2 className="font-display text-lg font-bold text-white">Podium Forecast</h2>
+                  <span className="font-telemetry text-[11px] font-bold text-[#00F0FF] uppercase tabular-nums">
+                    Leading Contender: {podiumTop3[0].driverCode} (<RollingCounter value={podiumTop3[0].winProbabilityPct} decimals={1} suffix="%" />)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {podiumTop3.map((entry, idx) => {
+                    const prof = getDriverMediaProfile(entry.driverId, String(isViewingHistory ? historySeason : activeSeason));
+                    const isP1 = idx === 0;
+                    return (
+                      <InteractiveCard
+                        key={entry.driverId}
+                        tilt
+                        spotlight
+                        maxTiltDeg={3.5}
+                        style={{ '--pk-stagger-idx': idx + 1 } as React.CSSProperties}
+                        className={`pk-stagger bg-[#141923] border rounded-[6px] flex flex-col ${
+                          isP1 ? 'border-[#00F0FF]' : 'border-[#2E3746]'
+                        }`}
+                      >
+                        <div className="relative z-10 h-36 bg-[#05070A] overflow-hidden flex items-center justify-center">
+                          {prof?.headshotUrl ? (
+                            <img src={prof.headshotUrl} alt={prof.name || entry.driverCode} className="w-full h-full object-cover object-top" />
+                          ) : (
+                            <span className="font-telemetry text-2xl font-bold text-[#94A3B8]">{entry.driverCode}</span>
+                          )}
+                          <div className="absolute top-2 right-2 bg-[#05070A]/85 rounded-full p-0.5">
+                            <ProgressRing
+                              value={entry.winProbabilityPct}
+                              max={100}
+                              size={42}
+                              strokeWidth={3.5}
+                              color={isP1 ? '#00F0FF' : '#FFB800'}
+                              label={`${entry.winProbabilityPct.toFixed(0)}%`}
+                            />
+                          </div>
+                        </div>
+                        <div className="relative z-10 p-3 flex flex-col gap-1">
+                          <div className="flex items-center justify-between">
+                            <span className={`font-telemetry text-[10px] font-bold px-1.5 py-0.5 rounded-[3px] uppercase ${
+                              isP1 ? 'bg-[#00F0FF] text-[#05070A]' : 'bg-[#05070A] border border-[#2E3746] text-white'
+                            }`}>
+                              P{idx + 1} · Forecast
+                            </span>
+                            <span className={`font-telemetry text-sm font-bold tabular-nums ${isP1 ? 'text-[#00F0FF]' : 'text-white'}`}>
+                              <RollingCounter value={entry.winProbabilityPct} decimals={1} suffix="%" />
+                            </span>
+                          </div>
+                          <span className="font-display text-sm font-bold text-white truncate">
+                            {prof?.name || entry.driverCode}
+                          </span>
+                          <span className="font-body text-[11px] text-[#94A3B8] truncate">
+                            {prof?.teamName || entry.constructorName}
+                          </span>
+                        </div>
+                      </InteractiveCard>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 bg-[#0C1017] border border-[#2E3746] rounded-[6px] p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-[#2E3746] pb-3">
+                  <h2 className="font-display text-lg font-bold text-white">Track &amp; Weather Conditions</h2>
+                  <span className="font-telemetry text-[10px] font-bold px-2 py-0.5 rounded-[4px] bg-[#141923] border border-[#00F0FF]/50 text-[#00F0FF] uppercase">
+                    {trackWeather ? `LIVE · ${trackWeather.updatedAt}` : predictionData?.status === 'provisional' ? 'SIMULATION' : 'POST-QUALI'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 bg-[#141923] border border-[#2E3746] rounded-[4px] p-3">
+                  <img src="/images/stitch/hero-spa.png" alt={currentRace.circuitName} className="w-24 h-16 object-cover rounded-[4px] shrink-0" />
+                  <div className="min-w-0">
+                    <span className="block font-display text-sm font-bold text-white truncate">{currentRace.circuitName}</span>
+                    <span className="block font-telemetry text-[10px] text-[#00F0FF] uppercase mt-0.5">
+                      Round {currentRace.round} · {currentRace.country}
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-telemetry tabular-nums">
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Air Temp</span>
+                    <span className="text-sm font-bold text-white">
+                      <RollingCounter value={trackWeather?.airTemp} decimals={1} suffix="°C" />
+                    </span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Track Temp</span>
+                    <span className="text-sm font-bold text-white">
+                      <RollingCounter value={trackWeather?.trackTemp} decimals={1} suffix="°C" />
+                    </span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Rain Prob</span>
+                    <span className={`text-sm font-bold ${trackWeather && trackWeather.rainProbability > 40 ? 'text-[#FFB800]' : 'text-[#00FF9C]'}`}>
+                      <RollingCounter value={trackWeather?.rainProbability} suffix="%" />
+                    </span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Wind</span>
+                    <span className="text-xs font-bold text-white">
+                      {trackWeather ? (
+                        <><RollingCounter value={trackWeather.windSpeed} suffix=" KM/H" /> {trackWeather.windCompass}</>
+                      ) : '—'}
+                    </span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Conditions</span>
+                    <span className="text-xs font-bold text-white truncate block">{trackWeather ? trackWeather.description.toUpperCase() : 'NO FEED'}</span>
+                  </div>
+                  <div className="bg-[#141923] border border-[#2E3746] rounded-[4px] p-2.5">
+                    <span className="block font-label text-[9px] text-[#94A3B8] uppercase">Surface</span>
+                    <span className="text-xs font-bold text-[#00FF9C] truncate block">{trackWeather ? trackWeather.trackStatus.split(' ')[0].toUpperCase() : 'DRY/TBD'}</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
           {/* Active Simulation Notice Banner */}
           {predictionData?.status === 'provisional' && (
             <div className="stitch-card-machined rounded-xl p-4 mb-4 border-[#00F0FF]/40 bg-[#00F0FF]/5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
@@ -685,31 +1127,37 @@ export default function RacePredictorPage() {
 
           {/* Predicted Winner Banner */}
           {predictionData?.predictedWinner && (
-            <PredictedWinnerBanner
-              winner={predictionData.predictedWinner}
-              seasonYear={isViewingHistory ? parseInt(historySeason, 10) : parseInt(activeSeason, 10)}
-              circuitName={predictionData.circuitName}
-            />
+            <div style={{ '--pk-stagger-idx': 1 } as React.CSSProperties} className="pk-stagger">
+              <PredictedWinnerBanner
+                winner={predictionData.predictedWinner}
+                seasonYear={isViewingHistory ? parseInt(historySeason, 10) : parseInt(activeSeason, 10)}
+                circuitName={predictionData.circuitName}
+              />
+            </div>
           )}
 
           {/* Full Field Probability Table & Visualizer matched with actual results */}
           {predictionData?.predictions && predictionData.predictions.length > 0 && (
-            <ProbabilityTable
-              predictions={predictionData.predictions}
-              seasonYear={isViewingHistory ? parseInt(historySeason, 10) : parseInt(activeSeason, 10)}
-              actualResults={showResultsComparison && Object.keys(actualResults).length > 0 ? actualResults : undefined}
-              circuitHeritage={predictionData.circuitHeritage}
-              rankingOrderSemantic={predictionData.rankingOrderSemantic}
-              hybridFormulaVersion={predictionData.hybridFormulaVersion}
-              experimentalStatus={predictionData.experimentalStatus}
-            />
+            <div style={{ '--pk-stagger-idx': 2 } as React.CSSProperties} className="pk-stagger">
+              <ProbabilityTable
+                predictions={predictionData.predictions}
+                seasonYear={isViewingHistory ? parseInt(historySeason, 10) : parseInt(activeSeason, 10)}
+                actualResults={showResultsComparison && Object.keys(actualResults).length > 0 ? actualResults : undefined}
+                circuitHeritage={predictionData.circuitHeritage}
+                rankingOrderSemantic={predictionData.rankingOrderSemantic}
+                hybridFormulaVersion={predictionData.hybridFormulaVersion}
+                experimentalStatus={predictionData.experimentalStatus}
+              />
+            </div>
           )}
 
           {predictionData?.topExplanatoryFactors && predictionData.topExplanatoryFactors.length > 0 && (
-            <ExplanationsPanel
-              factors={predictionData.topExplanatoryFactors}
-              circuitHeritage={predictionData.circuitHeritage}
-            />
+            <div style={{ '--pk-stagger-idx': 3 } as React.CSSProperties} className="pk-stagger">
+              <ExplanationsPanel
+                factors={predictionData.topExplanatoryFactors}
+                circuitHeritage={predictionData.circuitHeritage}
+              />
+            </div>
           )}
 
           {/* Prediction Records & Accuracy Ledger */}

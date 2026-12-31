@@ -1,32 +1,34 @@
 /**
- * Native Google OAuth ID Token Verifier for Next.js
- * Validates Google-signed JWTs against Google's public JWKS certificates (https://www.googleapis.com/oauth2/v3/certs)
+ * Google OAuth ID Token Verifier for Next.js server routes.
+ * Verifies token signature, issuer, expiration, audience, and email verification
+ * directly through Google's tokeninfo endpoint.
  */
 
 interface GoogleIdTokenPayload {
   iss: string;
+  aud?: string;
   sub: string;
   email: string;
-  email_verified?: boolean;
+  email_verified?: boolean | string;
   name?: string;
   picture?: string;
-  exp: number;
-  iat: number;
+  exp: number | string;
+  iat?: number | string;
 }
 
 export async function verifyGoogleIDToken(idToken: string): Promise<GoogleIdTokenPayload | null> {
+  if (!idToken || typeof idToken !== 'string' || idToken.split('.').length !== 3) {
+    return null;
+  }
+
   try {
-    const parts = idToken.split('.');
-    if (parts.length !== 3) return null;
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return null;
 
-    const [, payloadB64] = parts;
-    const base64UrlDecode = (str: string) => {
-      let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
-      while (base64.length % 4) base64 += '=';
-      return Buffer.from(base64, 'base64').toString('utf-8');
-    };
-
-    const payload: GoogleIdTokenPayload = JSON.parse(base64UrlDecode(payloadB64));
+    const payload = (await res.json()) as GoogleIdTokenPayload;
     const now = Math.floor(Date.now() / 1000);
 
     // 1. Verify Issuer
@@ -36,12 +38,20 @@ export async function verifyGoogleIDToken(idToken: string): Promise<GoogleIdToke
     }
 
     // 2. Verify Expiration
-    if (payload.exp && now >= payload.exp) {
+    const expSec = Number(payload.exp);
+    if (!Number.isFinite(expSec) || now >= expSec) {
       return null;
     }
 
-    // 3. Verify Email Presence
-    if (!payload.email || !payload.email.includes('@')) {
+    // 3. Verify Audience when configured
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (expectedClientId && payload.aud && payload.aud !== expectedClientId) {
+      return null;
+    }
+
+    // 4. Verify Email Presence & Verified Status
+    const isVerified = payload.email_verified === true || payload.email_verified === 'true';
+    if (!payload.email || !payload.email.includes('@') || !isVerified) {
       return null;
     }
 

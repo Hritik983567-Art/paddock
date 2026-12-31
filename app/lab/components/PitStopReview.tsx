@@ -5,6 +5,7 @@ import { PitStopItem, DriverResultItem, LapRecord } from '../types';
 import { calculateMedianPitDuration } from '../utils/lapProcessing';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { getTeamColor } from '../../utils/api';
 import TacticalStrategyDuel from './TacticalStrategyDuel';
 
@@ -298,8 +299,16 @@ export const PitStopReview: React.FC<PitStopReviewProps> = ({
         </div>
 
         {isLoading ? (
-          <div className="py-12 text-center font-mono text-xs text-cyan-400 animate-pulse">
-            Loading official pit stop records...
+          <div className="space-y-2 py-2" aria-busy="true" aria-label="Loading pit stop timeline">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="flex items-center gap-3 px-3 py-1.5 rounded bg-zinc-950/40 border border-zinc-800/60">
+                <Skeleton className="h-4 w-28 shrink-0" />
+                <div className="flex-1 flex items-center gap-4">
+                  <Skeleton className="h-2 w-full" subtle />
+                </div>
+                <Skeleton className="h-4 w-10 shrink-0" />
+              </div>
+            ))}
           </div>
         ) : displayedDrivers.length === 0 ? (
           <div className="py-8 text-center text-xs text-zinc-400 font-mono">

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { SkeletonCircuitMap } from './ui/Skeleton';
 import {
   computeTransformBounds,
   transformTrackPath,
@@ -802,6 +803,7 @@ export function CircuitMap({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [rawCircuitData, setRawCircuitData] = useState<any>(null);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
 
   const [selectedCorner, setSelectedCorner] = useState<TransformedCorner | null>(null);
   const [viewMode, setViewMode] = useState<'SECTORS' | 'HEATMAP'>('SECTORS');
@@ -823,6 +825,7 @@ export function CircuitMap({
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     let isMounted = true;
     setLoading(true);
     setError(null);
@@ -831,79 +834,43 @@ export function CircuitMap({
     setPan({ x: 0, y: 0 });
     setZoom(1.0);
 
-    fetch(`/api/circuits/${year}/${targetCircuit}`)
-      .then(res => {
+    fetch(`/api/circuits/${year}/${targetCircuit}`, { signal: controller.signal })
+      .then(async res => {
         if (!res.ok) {
-          return res.json().then(data => {
-            throw new Error(data.reason || `DATA UNAVAILABLE: No FastF1 telemetry for circuit "${targetCircuit}" in year ${year}.`);
-          });
+          let message = `Unable to load verified telemetry for "${targetCircuit}" (${year}).`;
+          try {
+            const errData = await res.json();
+            message = errData.reason || errData.message || message;
+          } catch {
+            // Keep default message when response body is not JSON
+          }
+          throw new Error(message);
         }
         return res.json();
       })
       .then(data => {
         if (!isMounted) return;
-        if (data.status === 'DATA UNAVAILABLE') {
-          const trackDef = getTrackDefinition(targetCircuit);
-          const points = trackDef.path.map(pt => ({ x: pt[0], y: pt[1] }));
-          setRawCircuitData({
-            circuit: {
-              id: targetCircuit,
-              name: trackDef.name || targetCircuit.replace(/_/g, ' ').toUpperCase(),
-              country: trackDef.country || '',
-              location: trackDef.country || '',
-              year: year
-            },
-            sourceSession: "Heritage Circuit Registry",
-            telemetryDriver: "HISTORIC",
-            telemetryLap: 1,
-            rotation: 0,
-            layout: {
-              source: "Circuit Registry Centerline",
-              coordinateSystem: "registry_xy",
-              pointCount: points.length,
-              points: points
-            },
-            corners: []
-          });
-          setError(null);
+        if (!data || data.status === 'DATA UNAVAILABLE' || !data.layout?.points?.length) {
+          setRawCircuitData(null);
+          setError(data?.reason || `Verified track telemetry is unavailable for "${targetCircuit.toUpperCase()}" (${year}).`);
         } else {
           setRawCircuitData(data);
           setError(null);
         }
         setLoading(false);
       })
-      .catch(() => {
-        if (!isMounted) return;
-        const trackDef = getTrackDefinition(targetCircuit);
-        const points = trackDef.path.map(pt => ({ x: pt[0], y: pt[1] }));
-        setRawCircuitData({
-          circuit: {
-            id: targetCircuit,
-            name: trackDef.name || targetCircuit.replace(/_/g, ' ').toUpperCase(),
-            country: trackDef.country || '',
-            location: trackDef.country || '',
-            year: year
-          },
-          sourceSession: "Heritage Circuit Registry",
-          telemetryDriver: "HISTORIC",
-          telemetryLap: 1,
-          rotation: 0,
-          layout: {
-            source: "Circuit Registry Centerline",
-            coordinateSystem: "registry_xy",
-            pointCount: points.length,
-            points: points
-          },
-          corners: []
-        });
-        setError(null);
+      .catch(err => {
+        if (!isMounted || err?.name === 'AbortError') return;
+        setRawCircuitData(null);
+        setError(err?.message || `Failed to load track layout for "${targetCircuit.toUpperCase()}" (${year}).`);
         setLoading(false);
       });
 
     return () => {
       isMounted = false;
+      controller.abort();
     };
-  }, [targetCircuit, year]);
+  }, [targetCircuit, year, retryNonce]);
 
   // Memoize all expensive track geometry calculations to run ONLY when circuit data changes!
   const trackData = useMemo(() => {
@@ -1156,14 +1123,8 @@ export function CircuitMap({
 
   if (loading) {
     return (
-      <div className={`flex flex-col items-center justify-center min-h-[450px] bg-slate-950/80 border border-slate-800/80 rounded-2xl p-8 backdrop-blur-md ${className}`}>
-        <div className="relative w-16 h-16 mb-4">
-          <div className="absolute inset-0 rounded-full border-4 border-cyan-500/20 border-t-cyan-400 animate-spin"></div>
-        </div>
-        <p className="text-cyan-400 font-mono text-sm tracking-wider uppercase animate-pulse">
-          Loading Circuit Map & Corner Data...
-        </p>
-        <p className="text-slate-400 font-mono text-xs mt-1">Circuit: {targetCircuit.toUpperCase()} ({year})</p>
+      <div className={className}>
+        <SkeletonCircuitMap height="min-h-[450px]" />
       </div>
     );
   }
@@ -1178,6 +1139,13 @@ export function CircuitMap({
         <p className="text-slate-300 font-mono text-xs max-w-md mt-2 leading-relaxed">
           {error || `Circuit layout details are currently unavailable for "${targetCircuit.toUpperCase()}" (${year}).`}
         </p>
+        <button
+          type="button"
+          onClick={() => setRetryNonce(n => n + 1)}
+          className="mt-4 px-4 py-2 rounded-lg bg-[#141923] hover:bg-[#1E2634] border border-cyan-500/40 text-cyan-400 font-mono text-xs font-bold transition cursor-pointer active:scale-[0.98]"
+        >
+          ↺ RETRY LOAD
+        </button>
       </div>
     );
   }
@@ -1217,8 +1185,8 @@ export function CircuitMap({
             <span className="text-white font-semibold">Topology &amp; Corner Analysis</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="stitch-data-chip text-[9px] text-[#00FF9C] border-[#00FF9C]/30 font-bold">
-              FASTF1 GPS VERIFIED
+            <span className={`stitch-data-chip text-[9px] font-bold ${layout?.coordinateSystem === 'fastf1_xy' ? 'text-[#00FF9C] border-[#00FF9C]/30' : 'text-amber-300 border-amber-400/30'}`}>
+              {layout?.coordinateSystem === 'fastf1_xy' ? 'FASTF1 GPS VERIFIED' : 'CIRCUIT CENTERLINE'}
             </span>
             <span className="stitch-data-chip text-[9px] text-cyan-400 border-cyan-500/30 hidden sm:inline-flex">
               {transformedCorners.length} APEX VECTORS
@@ -1394,33 +1362,6 @@ export function CircuitMap({
           </div>
         )}
 
-        {/* Fallback floating controls only if showStats is false */}
-        {!showStats && (
-          <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-1 sm:gap-2">
-            <button
-              onClick={() => setZoom(prev => Math.min(prev + 0.25, 3.0))}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#090D14]/90 hover:bg-[#131A26] border border-white/10 text-white font-mono font-bold flex items-center justify-center transition backdrop-blur-md shadow-md text-xs sm:text-sm"
-              title="Zoom In"
-            >
-              +
-            </button>
-            <button
-              onClick={() => setZoom(prev => Math.max(prev - 0.25, 0.6))}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#090D14]/90 hover:bg-[#131A26] border border-white/10 text-white font-mono font-bold flex items-center justify-center transition backdrop-blur-md shadow-md text-xs sm:text-sm"
-              title="Zoom Out"
-            >
-              -
-            </button>
-            <button
-              onClick={resetView}
-              className="px-2 h-7 sm:px-2.5 sm:h-8 rounded-lg bg-[#090D14]/90 hover:bg-[#131A26] border border-white/10 text-cyan-400 font-mono text-[10px] sm:text-xs font-bold flex items-center justify-center transition backdrop-blur-md shadow-md"
-              title="Reset View"
-            >
-              ↺ Reset
-            </button>
-          </div>
-        )}
-
         {/* SVG Canvas Area: 100% unobstructed */}
         <div
           className="relative w-full h-[360px] sm:h-[440px] md:h-[540px] cursor-grab active:cursor-grabbing select-none overflow-hidden bg-[#05070A]"
@@ -1433,6 +1374,42 @@ export function CircuitMap({
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
+          {/* Floating canvas zoom controls placed inside map viewport so they never overlap the HUD header */}
+          {!showStats && (
+            <div
+              className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-1 sm:gap-1.5"
+              onMouseDown={e => e.stopPropagation()}
+              onTouchStart={e => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setZoom(prev => Math.min(prev + 0.25, 3.0))}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#090D14]/90 hover:bg-[#131A26] border border-white/10 text-white font-mono font-bold flex items-center justify-center transition backdrop-blur-md shadow-md text-xs sm:text-sm cursor-pointer active:scale-[0.96]"
+                title="Zoom In"
+                aria-label="Zoom In"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom(prev => Math.max(prev - 0.25, 0.6))}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#090D14]/90 hover:bg-[#131A26] border border-white/10 text-white font-mono font-bold flex items-center justify-center transition backdrop-blur-md shadow-md text-xs sm:text-sm cursor-pointer active:scale-[0.96]"
+                title="Zoom Out"
+                aria-label="Zoom Out"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                onClick={resetView}
+                className="px-2 h-7 sm:px-2.5 sm:h-8 rounded-lg bg-[#090D14]/90 hover:bg-[#131A26] border border-white/10 text-cyan-400 font-mono text-[10px] sm:text-xs font-bold flex items-center justify-center transition backdrop-blur-md shadow-md cursor-pointer active:scale-[0.96]"
+                title="Reset View"
+                aria-label="Reset View"
+              >
+                ↺ Reset
+              </button>
+            </div>
+          )}
           {/* Subtle Telemetry Grid Blueprint Pattern */}
           <div 
             className="absolute inset-0 pointer-events-none opacity-[0.06]"
@@ -1636,14 +1613,14 @@ export function CircuitMap({
                   {/* Pit In & Out Gate Indicators */}
                   <g transform={`translate(${trackData.pitLaneData.pitIn.x}, ${trackData.pitLaneData.pitIn.y}) rotate(${trackData.pitLaneData.pitIn.angle})`}>
                     <circle r="4" fill="#FFB800" stroke="#000" strokeWidth="1" />
-                    <g transform="translate(0, -9) rotate(${-trackData.pitLaneData.pitIn.angle})">
+                    <g transform={`translate(0, -9) rotate(${-trackData.pitLaneData.pitIn.angle})`}>
                       <rect x="-24" y="-7" width="48" height="14" rx="3" fill="#090D14" stroke="#FFB800" strokeWidth="1" />
                       <text x="0" y="3" fill="#FFB800" fontSize="7.5" fontWeight="900" fontFamily="monospace" textAnchor="middle">PIT IN</text>
                     </g>
                   </g>
                   <g transform={`translate(${trackData.pitLaneData.pitOut.x}, ${trackData.pitLaneData.pitOut.y}) rotate(${trackData.pitLaneData.pitOut.angle})`}>
                     <circle r="4" fill="#00FF9C" stroke="#000" strokeWidth="1" />
-                    <g transform="translate(0, 11) rotate(${-trackData.pitLaneData.pitOut.angle})">
+                    <g transform={`translate(0, 11) rotate(${-trackData.pitLaneData.pitOut.angle})`}>
                       <rect x="-26" y="-7" width="52" height="14" rx="3" fill="#090D14" stroke="#00FF9C" strokeWidth="1" />
                       <text x="0" y="3" fill="#00FF9C" fontSize="7.5" fontWeight="900" fontFamily="monospace" textAnchor="middle">PIT OUT</text>
                     </g>

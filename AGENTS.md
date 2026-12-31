@@ -24,7 +24,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
    - SVG micro-interactions use color-only CSS transitions; never dynamically recalculate `transform-box` or bounding boxes on hover.
 4. **Race Predictor Machine Learning Invariants (`/predictor`)**:
    - Strict post-qualifying gate: Never generate predictions for upcoming rounds until Saturday Qualifying has concluded and official grid coordinates are verified. Render the countdown lock screen instead.
-   - Calibrated consensus probabilities: Sum of all 20 driver win probabilities must equal 100.0%.
+   - Calibrated consensus probabilities: Sum of all active grid driver win probabilities (22 drivers for the confirmed 2027 FIA grid; 20 for legacy seasons) must equal 100.0%.
    - Immutable SHA256 audit ledger: Every evaluated prediction must record an immutable snapshot (persisted to Supabase/disk) and verify against official Jolpica race results when available.
 5. **Authentic F1 Broadcast Terminology & Clean Copy**:
    - Never include code comments (e.g. `//`) or bracketed developer tags (e.g. `[TEL_01]`, `[MAP_GPS]`, `[WINNER_PROJECTION]`) in user-facing UI copy or headers.
@@ -34,4 +34,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
    - Authentication cards and modals must use translucent frosted glass (`rgba(9, 14, 22, 0.65)` with `backdrop-filter: blur(24px)`) floating with padding so full-screen car backgrounds remain completely visible without vertical opaque slicing or distracting floating HUD pod clutter.
 7. **Strict Type Safety & Tests**:
    - All code must pass `npx tsc --noEmit` with zero errors.
-   - All Vitest unit and integration tests (`npm test`, 68 tests across 10 suites) must pass before committing changes.
+   - All Vitest unit and integration tests (`npm test`, 199 tests across 18 suites) must pass before committing changes.
+8. **Hybrid Motion System, Skeleton Shaders & Tailwind CSS v4**:
+   - Zero external animation packages (`framer-motion`, `gsap`, `react-spring`, `animejs`, `motion` are prohibited; enforced by `tests/motionSystem.test.ts`).
+   - Reuse primitives from `app/components/ui/Motion.tsx`, `app/components/ui/Toast.tsx`, and `app/components/ui/Skeleton.tsx`. Respect `prefers-reduced-motion: reduce` and `(any-hover: hover) and (any-pointer: fine)`.
+   - Never use Tailwind v3 prefix `!` overrides (`!bg-[#00FF9C]`, `!absolute`) — Tailwind v4 ignores them. Use inline `style` or suffix `!` (`absolute!`).
+   - Clearly label browser-local `localStorage` data (My Paddock saved items, activity, interests, avatar, compact density, submitted picks) vs. Supabase cloud-synced tables (`telemetry_presets`, `race_prediction_snapshots`).
+9. **Confirmed 2027 Grid & Season Rollover**:
+   - Keep the confirmed 2027 FIA Formula 1 grid (**11 teams, 22 drivers**: Audi, Cadillac, Haas w/ Bearman & Rafael Câmara, Racing Bulls w/ Lawson & Lindblad, Red Bull w/ Verstappen `#3` & Hadjar `#6`, etc.) synchronized via `OFFICIAL_2027_TEAMS` / `OFFICIAL_2027_DRIVER_IDS`.
+   - Active season automatically rolls over post-finale via `app/lib/seasonRollover.ts`.
